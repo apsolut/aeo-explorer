@@ -21,7 +21,7 @@ import { Button } from "@/shared/components/ui/button";
 
 const TITLE = "Why AEO: turn AI visibility data into real revenue";
 const DESCRIPTION =
-  "Tracking AI answers is step one. Collect clean data from multiple AI engines affordably with your own API keys or OpenRouter, then pair exports (or live MCP) with GA4, GSC and Semrush in your monthly review.";
+  "Tracking AI answers is step one. Collect clean data from multiple AI engines affordably with your own API keys or OpenRouter, then pair exports (or live MCP) with GA4, GSC and Semrush/Ahrefs in your monthly review.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -49,7 +49,7 @@ const STAGES = [
   },
   {
     icon: Layers,
-    title: "Pair with GA4, GSC & Semrush",
+    title: "Pair with GA4, GSC & Semrush/Ahrefs",
     body: "Connect AI mentions to clicks, form submissions, keywords, and the seasonal peaks and dips in your niche.",
   },
   {
@@ -94,7 +94,7 @@ const PAIRING_ROWS = [
       "Whether AI visibility turns into visits and leads, so you can tell real value from vanity mentions.",
   },
   {
-    source: "Semrush",
+    source: "Semrush/Ahrefs",
     tells: "Keyword volume, difficulty, and seasonal highs and lows for your niche.",
     unlocks:
       "Which topics are worth writing next, and when to publish them so they land before peak demand.",
@@ -104,7 +104,7 @@ const PAIRING_ROWS = [
 const FAQ = [
   {
     q: "Is tracking AI answers enough on its own?",
-    a: "No. Tracking tells you whether AI engines mention or cite your pages. The value comes when you pair those results with GA4, Google Search Console and Semrush in your monthly review, then use your own AI to decide what to write or fix next.",
+    a: "No. Tracking tells you whether AI engines mention or cite your pages. The value comes when you pair those results with GA4, Google Search Console and Semrush/Ahrefs in your monthly review, then use your own AI to decide what to write or fix next.",
   },
   {
     q: "Why does AEO Explorer use my own API keys?",
@@ -120,7 +120,7 @@ const FAQ = [
   },
   {
     q: "Can I connect Claude, Codex, Grok or Perplexity to my data?",
-    a: "Yes. Export your results as CSV and drop them into your AI chat together with your GA4, GSC and Semrush exports. You can also connect Claude, Codex, Cursor or other MCP clients to your workspace through the read-only MCP server.",
+    a: "Yes. Export your results as CSV and drop them into your AI chat together with your GA4, GSC and Semrush/Ahrefs exports. You can also connect Claude, Codex, Cursor or other MCP clients to your workspace through the read-only MCP server.",
   },
 ] as const;
 
@@ -216,8 +216,8 @@ export default function WhyAeoPage() {
               </p>
               <p>
                 The real payoff is pairing your exports (or live MCP) with GA4, Google Search
-                Console and Semrush in your monthly review, so you can see which pages earn AI
-                mentions, which ones bring leads, and what to write next.
+                Console and Semrush/Ahrefs in your monthly review, so you can see which pages earn
+                AI mentions, which ones bring leads, and what to write next.
               </p>
             </div>
           </section>
@@ -404,7 +404,7 @@ export default function WhyAeoPage() {
               id="pair-title"
               className="text-3xl font-extrabold tracking-[-0.025em] text-balance sm:text-4xl"
             >
-              Pair with GA4, GSC and Semrush in your monthly review
+              Pair with GA4, GSC and Semrush/Ahrefs in your monthly review
             </h2>
             <p className="text-base leading-relaxed text-muted-foreground">
               Each source answers a different question. Put them side by side, page by page and
@@ -468,7 +468,8 @@ export default function WhyAeoPage() {
           </Reveal>
           <p className="text-[13px] leading-relaxed text-muted-foreground">
             Pairing happens in your monthly review: export from each tool and combine the files
-            yourself or in your AI. AEO Explorer does not connect to GA4, GSC or Semrush directly.
+            yourself or in your AI. AEO Explorer does not connect to GA4, GSC or Semrush/Ahrefs
+            directly.
           </p>
         </section>
 
@@ -504,7 +505,7 @@ export default function WhyAeoPage() {
                 <p className="text-base font-bold">Export CSV</p>
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   Download mentions, answers, sources and brands as CSV, and upload them next to
-                  your GA4, GSC and Semrush exports.
+                  your GA4, GSC and Semrush/Ahrefs exports.
                 </p>
               </div>
             </div>

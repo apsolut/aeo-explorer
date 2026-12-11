@@ -16,7 +16,7 @@ export function useNonce() {
 export function ThemeProvider({ children, nonce }: { children: React.ReactNode; nonce?: string }) {
   return (
     <NonceContext.Provider value={nonce}>
-      <NextThemesProvider attribute="class" defaultTheme="system" enableSystem nonce={nonce}>
+      <NextThemesProvider attribute="class" defaultTheme="light" enableSystem nonce={nonce}>
         {children}
       </NextThemesProvider>
     </NonceContext.Provider>
