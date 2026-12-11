@@ -1,15 +1,23 @@
 "use client";
 
-import { Search } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { CopyButton } from "@/shared/components/data-display/copy-button";
 import { TypeToConfirmDialog } from "@/shared/components/forms/type-to-confirm-dialog";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
 import { adminDeleteUser, adminDeleteWorkspace } from "../directory/actions";
+import {
+  adminHref,
+  USER_FILTER_LABELS,
+  USER_FILTERS,
+  type UserFilter,
+  WORKSPACE_FILTER_LABELS,
+  WORKSPACE_FILTERS,
+  type WorkspaceFilter,
+} from "../_lib/list-params";
+import { FilterForm, Pagination, SearchField, SelectField } from "./list-controls";
 
 export interface OrgRow {
   id: string;
@@ -30,25 +38,47 @@ export interface UserRow {
   pendingDeletion: boolean;
   membershipCount: number;
   joinedLabel: string;
+  emailVerified: boolean;
+  isPlatformAdmin: boolean;
+}
+
+/** Paging metadata for one server-paginated list. */
+export interface ListPageMeta {
+  total: number;
+  grandTotal: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+/** Current Directory URL state (both lists), used to keep filters when paging. */
+export interface DirectoryState {
+  oq: string;
+  ofilter: WorkspaceFilter;
+  opage: number;
+  uq: string;
+  ufilter: UserFilter;
+  upage: number;
 }
 
 function Section({
   title,
-  count,
-  total,
+  meta,
   children,
 }: {
   title: string;
-  count: number;
-  total: number;
+  meta: ListPageMeta;
   children: React.ReactNode;
 }) {
+  const filtered = meta.total !== meta.grandTotal;
   return (
     <section className="overflow-hidden rounded-[18px] border bg-card shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
         <h2 className="text-base font-extrabold tracking-tight">{title}</h2>
         <span className="text-sm tabular-nums text-muted-foreground">
-          {count === total ? `${total} total` : `${count} of ${total}`}
+          {filtered
+            ? `${meta.total.toLocaleString("en-US")} of ${meta.grandTotal.toLocaleString("en-US")}`
+            : `${meta.grandTotal.toLocaleString("en-US")} total`}
         </span>
       </div>
       {children}
@@ -56,26 +86,43 @@ function Section({
   );
 }
 
-export function DirectoryClient({ orgs, users }: { orgs: OrgRow[]; users: UserRow[] }) {
+export function DirectoryClient({
+  orgs,
+  users,
+  orgPage,
+  userPage,
+  state,
+}: {
+  orgs: OrgRow[];
+  users: UserRow[];
+  orgPage: ListPageMeta;
+  userPage: ListPageMeta;
+  state: DirectoryState;
+}) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
+  const orgFiltered = state.oq !== "" || state.ofilter !== "all";
+  const userFiltered = state.uq !== "" || state.ufilter !== "all";
 
-  const shownOrgs = useMemo(
-    () =>
-      q ? orgs.filter((o) => `${o.name} ${o.slug} ${o.mode}`.toLowerCase().includes(q)) : orgs,
-    [orgs, q],
-  );
-  const shownUsers = useMemo(
-    () =>
-      q ? users.filter((u) => `${u.name} ${u.email} ${u.id}`.toLowerCase().includes(q)) : users,
-    [users, q],
-  );
+  /** Directory URL with the current state of both lists, plus overrides. */
+  function hrefFor(overrides: Partial<DirectoryState>): string {
+    const s = { ...state, ...overrides };
+    return adminHref({
+      tab: "directory",
+      oq: s.oq,
+      ofilter: s.ofilter === "all" ? "" : s.ofilter,
+      opage: s.opage,
+      uq: s.uq,
+      ufilter: s.ufilter === "all" ? "" : s.ufilter,
+      upage: s.upage,
+    });
+  }
 
   async function runAction(fn: () => Promise<{ ok: boolean; detail?: string; error?: string }>) {
     const res = await fn();
     if (res.ok) {
       toast.success(res.detail ?? "Done");
+      // Re-renders the server page with the same URL; if the delete emptied the
+      // last page, the server clamps back to the previous page.
       router.refresh();
     } else {
       toast.error(res.error ?? "Something went wrong");
@@ -86,32 +133,53 @@ export function DirectoryClient({ orgs, users }: { orgs: OrgRow[]; users: UserRo
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full max-w-md">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search workspaces, users, emails, ids…"
-            aria-label="Search workspaces and users"
-            className="h-10 pl-10 text-sm"
-          />
-        </div>
-        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-          Deletes here are immediate — no grace period, no undo.
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Deletes here are immediate — no grace period, no undo.
+      </p>
 
-      <Section title="Workspaces" count={shownOrgs.length} total={orgs.length}>
-        {shownOrgs.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-muted-foreground">No workspaces match.</p>
+      <Section title="Workspaces" meta={orgPage}>
+        <div className="flex flex-wrap items-center gap-2 border-b px-5 py-3">
+          <FilterForm
+            label="Search and filter workspaces"
+            hidden={[
+              { name: "tab", value: "directory" },
+              { name: "uq", value: state.uq },
+              { name: "ufilter", value: state.ufilter === "all" ? "" : state.ufilter },
+              { name: "upage", value: state.upage > 1 ? state.upage : "" },
+            ]}
+          >
+            <SearchField
+              name="oq"
+              defaultValue={state.oq}
+              placeholder="Search name, slug or id…"
+              label="Search workspaces by name, slug or id"
+            />
+            <SelectField
+              name="ofilter"
+              label="Filter workspaces"
+              defaultValue={state.ofilter}
+              options={WORKSPACE_FILTERS.map((f) => ({
+                value: f,
+                label: WORKSPACE_FILTER_LABELS[f],
+              }))}
+            />
+          </FilterForm>
+          {orgFiltered ? (
+            <Link
+              href={hrefFor({ oq: "", ofilter: "all", opage: 1 })}
+              className="inline-flex min-h-9 items-center rounded-full px-3 text-sm font-semibold text-violet hover:underline focus-ring"
+            >
+              Clear
+            </Link>
+          ) : null}
+        </div>
+        {orgs.length === 0 ? (
+          <p className="px-5 py-6 text-sm text-muted-foreground">
+            {orgFiltered ? "No workspaces match this search and filter." : "No workspaces yet."}
+          </p>
         ) : (
           <ul className="divide-y">
-            {shownOrgs.map((o) => (
+            {orgs.map((o) => (
               <li
                 key={o.id}
                 className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 transition-colors hover:bg-muted/40"
@@ -152,14 +220,57 @@ export function DirectoryClient({ orgs, users }: { orgs: OrgRow[]; users: UserRo
             ))}
           </ul>
         )}
+        <Pagination
+          page={orgPage.page}
+          pageSize={orgPage.pageSize}
+          total={orgPage.total}
+          totalPages={orgPage.totalPages}
+          noun="workspaces"
+          prevHref={hrefFor({ opage: orgPage.page - 1 })}
+          nextHref={hrefFor({ opage: orgPage.page + 1 })}
+        />
       </Section>
 
-      <Section title="Users" count={shownUsers.length} total={users.length}>
-        {shownUsers.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-muted-foreground">No users match.</p>
+      <Section title="Users" meta={userPage}>
+        <div className="flex flex-wrap items-center gap-2 border-b px-5 py-3">
+          <FilterForm
+            label="Search and filter users"
+            hidden={[
+              { name: "tab", value: "directory" },
+              { name: "oq", value: state.oq },
+              { name: "ofilter", value: state.ofilter === "all" ? "" : state.ofilter },
+              { name: "opage", value: state.opage > 1 ? state.opage : "" },
+            ]}
+          >
+            <SearchField
+              name="uq"
+              defaultValue={state.uq}
+              placeholder="Search name, email or id…"
+              label="Search users by name, email or id"
+            />
+            <SelectField
+              name="ufilter"
+              label="Filter users"
+              defaultValue={state.ufilter}
+              options={USER_FILTERS.map((f) => ({ value: f, label: USER_FILTER_LABELS[f] }))}
+            />
+          </FilterForm>
+          {userFiltered ? (
+            <Link
+              href={hrefFor({ uq: "", ufilter: "all", upage: 1 })}
+              className="inline-flex min-h-9 items-center rounded-full px-3 text-sm font-semibold text-violet hover:underline focus-ring"
+            >
+              Clear
+            </Link>
+          ) : null}
+        </div>
+        {users.length === 0 ? (
+          <p className="px-5 py-6 text-sm text-muted-foreground">
+            {userFiltered ? "No users match this search and filter." : "No users yet."}
+          </p>
         ) : (
           <ul className="divide-y">
-            {shownUsers.map((u) => (
+            {users.map((u) => (
               <li
                 key={u.id}
                 className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 transition-colors hover:bg-muted/40"
@@ -179,6 +290,10 @@ export function DirectoryClient({ orgs, users }: { orgs: OrgRow[]; users: UserRo
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  {u.isPlatformAdmin ? (
+                    <Badge className="bg-violet-soft text-violet">platform admin</Badge>
+                  ) : null}
+                  {!u.emailVerified ? <Badge variant="outline">unverified</Badge> : null}
                   {u.pendingDeletion ? <Badge variant="destructive">deletion pending</Badge> : null}
                   <TypeToConfirmDialog
                     // The email lives in the copyable phrase block below, not the
@@ -205,6 +320,15 @@ export function DirectoryClient({ orgs, users }: { orgs: OrgRow[]; users: UserRo
             ))}
           </ul>
         )}
+        <Pagination
+          page={userPage.page}
+          pageSize={userPage.pageSize}
+          total={userPage.total}
+          totalPages={userPage.totalPages}
+          noun="users"
+          prevHref={hrefFor({ upage: userPage.page - 1 })}
+          nextHref={hrefFor({ upage: userPage.page + 1 })}
+        />
       </Section>
     </div>
   );

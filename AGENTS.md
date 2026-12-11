@@ -90,6 +90,7 @@ docs/design/DESIGN-SYSTEM.md  Design source of truth (tokens in docs/design/toke
 - **Wrap, never clip:** functional, usable UX beats polish. Text wraps to the next line rather than
   overlapping, clipping or truncating. Tables wrap instead of scrolling horizontally.
 - **Text size:** at least 13px for visible text.
+- **Long lists:** every list that can grow long (users, workspaces, jobs, queries, logs, …) always has pagination and filtering. Keep page and filters in the URL, reset to page 1 when filters change, and clamp out-of-range pages (e.g. after a delete) to the last valid page.
 - **Friendly growth palette:** coral `#F2545B` for the primary CTA, violet `#5B4FE0` for secondary
   highlights, green (`--good`) for positive signals. Plus Jakarta Sans, radii 12–18px.
 - **Responsive:** check 1440, 1024, 768 and 390 widths. Respect `prefers-reduced-motion`.

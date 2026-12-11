@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, lt, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { defaults } from "@/lib/config/defaults";
 import "server-only";
 
@@ -312,4 +312,136 @@ export async function listRecentJobs(
     .where(opts.status ? eq(schema.jobs.status, opts.status) : undefined)
     .orderBy(desc(schema.jobs.updatedAt))
     .limit(limit);
+}
+
+/** Escape LIKE wildcards so a user's "%" or "_" is matched literally. */
+export function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (c) => "\\" + c);
+}
+
+/** WHERE fragment: job id, type, org/user id or last error contains q (case-insensitive). */
+function jobSearchCondition(q: string) {
+  const pattern = "%" + escapeLike(q) + "%";
+  return or(
+    sql`${schema.jobs.id} LIKE ${pattern} ESCAPE '\\'`,
+    sql`${schema.jobs.type} LIKE ${pattern} ESCAPE '\\'`,
+    sql`${schema.jobs.orgId} LIKE ${pattern} ESCAPE '\\'`,
+    sql`${schema.jobs.lastError} LIKE ${pattern} ESCAPE '\\'`,
+  );
+}
+
+export interface JobsPageQuery {
+  status?: JobStatusFilter;
+  /** Exact job type (see listJobTypes). Empty/undefined = all types. */
+  type?: string;
+  /** Free text matched against job id, type, org/user id, and last error. */
+  q?: string;
+  /** 1-based requested page; clamped into range against the filtered total. */
+  page?: number;
+  pageSize?: number;
+}
+
+export interface JobsPage<T> {
+  items: T[];
+  /** Rows matching the filters (not just this page). */
+  total: number;
+  /** The page actually returned (requested page clamped to [1, totalPages]). */
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export const JOBS_PAGE_SIZE_DEFAULT = 25;
+export const JOBS_PAGE_SIZE_MAX = 100;
+
+type JobListRow = Awaited<ReturnType<typeof listRecentJobs>>[number];
+
+/**
+ * Server-side paginated + filtered jobs for the platform dashboard.
+ * Same column set as listRecentJobs — payloads are deliberately NOT selected
+ * (may contain tenant data). Ordered by most recently updated, id as tiebreak.
+ */
+export async function listJobsPage(
+  opts: JobsPageQuery = {},
+  database: Db = defaultDb,
+): Promise<JobsPage<JobListRow>> {
+  const sizeOpt = Math.floor(opts.pageSize ?? JOBS_PAGE_SIZE_DEFAULT);
+  const pageSize = Math.min(
+    Math.max(Number.isFinite(sizeOpt) && sizeOpt > 0 ? sizeOpt : JOBS_PAGE_SIZE_DEFAULT, 1),
+    JOBS_PAGE_SIZE_MAX,
+  );
+
+  const conditions = [];
+  if (opts.status) conditions.push(eq(schema.jobs.status, opts.status));
+  const type = opts.type?.trim();
+  if (type) conditions.push(eq(schema.jobs.type, type));
+  const q = opts.q?.trim();
+  if (q) conditions.push(jobSearchCondition(q));
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [countRow] = await database.select({ n: count() }).from(schema.jobs).where(where);
+  const total = Number(countRow?.n ?? 0);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const requested = Number.isFinite(opts.page) ? Math.floor(opts.page as number) : 1;
+  const page = Math.min(Math.max(requested, 1), totalPages);
+
+  const items = await database
+    .select({
+      id: schema.jobs.id,
+      type: schema.jobs.type,
+      orgId: schema.jobs.orgId,
+      status: schema.jobs.status,
+      attempts: schema.jobs.attempts,
+      maxAttempts: schema.jobs.maxAttempts,
+      runAt: schema.jobs.runAt,
+      lastError: schema.jobs.lastError,
+      updatedAt: schema.jobs.updatedAt,
+    })
+    .from(schema.jobs)
+    .where(where)
+    .orderBy(desc(schema.jobs.updatedAt), desc(schema.jobs.id))
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+
+  return { items, total, page, pageSize, totalPages };
+}
+
+/** Distinct job types on record, alphabetical — options for the jobs type filter. */
+export async function listJobTypes(database: Db = defaultDb): Promise<string[]> {
+  const rows = await database
+    .selectDistinct({ type: schema.jobs.type })
+    .from(schema.jobs)
+    .orderBy(asc(schema.jobs.type));
+  return rows.map((r) => r.type);
+}
+
+/**
+ * Status counts for the jobs status chips, scoped to the active type + text
+ * filters (so chip numbers match what clicking the chip shows).
+ */
+export async function jobStatusCountsFiltered(
+  opts: { type?: string; q?: string } = {},
+  database: Db = defaultDb,
+): Promise<Record<JobStatusFilter, number>> {
+  const conditions = [];
+  const type = opts.type?.trim();
+  if (type) conditions.push(eq(schema.jobs.type, type));
+  const q = opts.q?.trim();
+  if (q) conditions.push(jobSearchCondition(q));
+  const rows = await database
+    .select({ status: schema.jobs.status, n: count() })
+    .from(schema.jobs)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .groupBy(schema.jobs.status);
+  const out: Record<JobStatusFilter, number> = {
+    pending: 0,
+    running: 0,
+    done: 0,
+    failed: 0,
+    dead: 0,
+  };
+  for (const r of rows) {
+    if (r.status in out) out[r.status as JobStatusFilter] = Number(r.n);
+  }
+  return out;
 }

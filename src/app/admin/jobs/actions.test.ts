@@ -111,3 +111,126 @@ describe("platform job actions", () => {
     expect((await listRecentJobs()).length).toBe(2);
   });
 });
+
+const { listJobsPage, listJobTypes, jobStatusCountsFiltered } = await import("@/lib/jobs/runner");
+
+async function seedTyped(
+  id: string,
+  status: schema.JobStatus,
+  type: string,
+  opts: { orgId?: string; lastError?: string | null; updatedAt?: Date } = {},
+) {
+  await testDb.insert(schema.jobs).values({
+    id,
+    orgId: opts.orgId ?? "org_x",
+    type,
+    status,
+    attempts: 1,
+    lastError: opts.lastError ?? null,
+    payload: { secret: "tenant data" },
+    updatedAt: opts.updatedAt ?? new Date(),
+  });
+}
+
+describe("listJobsPage (server-side pagination + filtering)", () => {
+  const base = new Date("2026-02-01T00:00:00Z").getTime();
+
+  async function seedMany() {
+    // 60 jobs: 40 scan (30 done, 10 dead), 20 email (all pending).
+    for (let i = 0; i < 60; i++) {
+      const scan = i < 40;
+      const status: schema.JobStatus = scan ? (i < 30 ? "done" : "dead") : "pending";
+      await seedTyped(
+        `job_${String(i).padStart(2, "0")}`,
+        status,
+        scan ? "aeo.scan" : "email.send",
+        {
+          orgId: i === 59 ? "org_findme" : "org_x",
+          lastError: status === "dead" ? "Timeout 50% while polling" : null,
+          updatedAt: new Date(base + i * 1000),
+        },
+      );
+    }
+  }
+
+  it("returns a page with total, page, pageSize and totalPages, omitting payloads", async () => {
+    await seedMany();
+    const p1 = await listJobsPage();
+    expect(p1.items).toHaveLength(25);
+    expect(p1).toMatchObject({ total: 60, page: 1, pageSize: 25, totalPages: 3 });
+    expect(p1.items[0]?.id).toBe("job_59"); // most recently updated first
+    expect(Object.keys(p1.items[0] ?? {})).not.toContain("payload");
+    const p3 = await listJobsPage({ page: 3 });
+    expect(p3.items).toHaveLength(10);
+    expect(p3.page).toBe(3);
+  });
+
+  it("clamps out-of-range and invalid pages", async () => {
+    await seedMany();
+    expect((await listJobsPage({ page: 999 })).page).toBe(3);
+    expect((await listJobsPage({ page: 0 })).page).toBe(1);
+    expect((await listJobsPage({ page: -4 })).page).toBe(1);
+    expect((await listJobsPage({ page: Number.NaN })).page).toBe(1);
+    const empty = await listJobsPage({ status: "running", page: 5 });
+    expect(empty).toMatchObject({ total: 0, page: 1, totalPages: 1 });
+    expect(empty.items).toHaveLength(0);
+  });
+
+  it("supports 50 / 100 page sizes and caps oversized ones", async () => {
+    await seedMany();
+    expect((await listJobsPage({ pageSize: 50 })).items).toHaveLength(50);
+    const big = await listJobsPage({ pageSize: 100 });
+    expect(big.items).toHaveLength(60);
+    expect(big.totalPages).toBe(1);
+    expect((await listJobsPage({ pageSize: 5000 })).pageSize).toBe(100);
+  });
+
+  it("filters by status and by type, combined", async () => {
+    await seedMany();
+    expect((await listJobsPage({ status: "dead" })).total).toBe(10);
+    expect((await listJobsPage({ type: "email.send" })).total).toBe(20);
+    expect((await listJobsPage({ type: "aeo.scan", status: "done" })).total).toBe(30);
+    expect((await listJobsPage({ type: "aeo.scan", status: "pending" })).total).toBe(0);
+  });
+
+  it("searches id, type, org/user id and last error", async () => {
+    await seedMany();
+    expect((await listJobsPage({ q: "job_07" })).items.map((j) => j.id)).toEqual(["job_07"]);
+    expect((await listJobsPage({ q: "EMAIL." })).total).toBe(20);
+    expect((await listJobsPage({ q: "findme" })).total).toBe(1);
+    expect((await listJobsPage({ q: "polling" })).total).toBe(10);
+  });
+
+  it("matches LIKE wildcards literally", async () => {
+    await seedMany();
+    expect((await listJobsPage({ q: "50%" })).total).toBe(10);
+    expect((await listJobsPage({ q: "5_%" })).total).toBe(0);
+    expect((await listJobsPage({ q: "_" })).total).toBe(60); // ids contain "_"
+  });
+
+  it("pages within a filtered set and clamps to its last page", async () => {
+    await seedMany();
+    const r = await listJobsPage({ type: "aeo.scan", status: "done", page: 2, pageSize: 25 });
+    expect(r).toMatchObject({ total: 30, page: 2, totalPages: 2 });
+    expect(r.items).toHaveLength(5);
+    const clamped = await listJobsPage({ type: "email.send", page: 4, pageSize: 25 });
+    expect(clamped.page).toBe(1);
+  });
+
+  it("lists distinct job types and scoped status counts", async () => {
+    await seedMany();
+    expect(await listJobTypes()).toEqual(["aeo.scan", "email.send"]);
+    expect(await jobStatusCountsFiltered()).toEqual({
+      pending: 20,
+      running: 0,
+      done: 30,
+      failed: 0,
+      dead: 10,
+    });
+    expect(await jobStatusCountsFiltered({ type: "aeo.scan" })).toMatchObject({
+      done: 30,
+      dead: 10,
+      pending: 0,
+    });
+  });
+});

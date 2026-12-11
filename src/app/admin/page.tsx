@@ -6,12 +6,31 @@ import { notFound } from "next/navigation";
 import { adminAllowlist, getAdminActor } from "@/lib/auth/admin";
 import { protectedOrgIds } from "@/lib/config/protected-orgs";
 import { disabledJobTypes } from "@/lib/jobs";
-import { type JobStatusFilter, listRecentDeadJobs, listRecentJobs } from "@/lib/jobs/runner";
+import {
+  type JobStatusFilter,
+  jobStatusCountsFiltered,
+  listJobTypes,
+  listJobsPage,
+  listRecentDeadJobs,
+} from "@/lib/jobs/runner";
 import { PageHeader } from "@/shared/components/app-shell/page-header";
 import { cn } from "@/shared/lib/utils";
 import { DirectoryClient } from "./_components/directory-client";
+import { FilterForm, Pagination, SearchField, SelectField } from "./_components/list-controls";
 import { RetryAllDeadButton, RetryJobButton } from "./_components/jobs-actions";
 import { PLATFORM_TABS, type PlatformTabId, parsePlatformTab } from "./_lib/tabs";
+import { listDirectoryUsers, listDirectoryWorkspaces } from "./_lib/directory-queries";
+import {
+  adminHref,
+  JOB_PAGE_SIZES,
+  parseJobPageSize,
+  parseJobTypeParam,
+  parsePageParam,
+  parseSearchParam,
+  parseUserFilter,
+  parseWorkspaceFilter,
+  type SearchParamsRecord,
+} from "./_lib/list-params";
 import { RefreshButton } from "./_components/refresh-button";
 import {
   formatDay,
@@ -31,7 +50,7 @@ export const metadata: Metadata = {
 // Always live: this is an operations view, never cached.
 export const dynamic = "force-dynamic";
 
-type SearchParams = Promise<{ tab?: string | string[]; status?: string | string[] }>;
+type SearchParams = Promise<SearchParamsRecord>;
 
 function parseStatus(value: string | string[] | undefined): JobStatusName | null {
   const v = Array.isArray(value) ? value[0] : value;
@@ -341,11 +360,38 @@ async function OverviewTab({ stats }: { stats: PlatformStats }) {
   );
 }
 
-async function DirectoryTab() {
-  const { orgs, users } = await loadDirectory();
+async function DirectoryTab({ sp }: { sp: SearchParamsRecord }) {
+  const state = {
+    oq: parseSearchParam(sp.oq),
+    ofilter: parseWorkspaceFilter(sp.ofilter),
+    opage: parsePageParam(sp.opage),
+    uq: parseSearchParam(sp.uq),
+    ufilter: parseUserFilter(sp.ufilter),
+    upage: parsePageParam(sp.upage),
+  };
+  const [orgs, users] = await Promise.all([
+    listDirectoryWorkspaces({
+      q: state.oq,
+      filter: state.ofilter,
+      page: state.opage,
+    }),
+    listDirectoryUsers({ q: state.uq, filter: state.ufilter, page: state.upage }),
+  ]);
+  // Use the clamped pages so paging links and hidden fields never point past the end.
+  const clamped = { ...state, opage: orgs.page, upage: users.page };
+  const meta = (p: typeof orgs | typeof users) => ({
+    total: p.total,
+    grandTotal: p.grandTotal,
+    page: p.page,
+    pageSize: p.pageSize,
+    totalPages: p.totalPages,
+  });
   return (
     <DirectoryClient
-      orgs={orgs.map((o) => ({
+      state={clamped}
+      orgPage={meta(orgs)}
+      userPage={meta(users)}
+      orgs={orgs.items.map((o) => ({
         id: o.id,
         name: o.name,
         slug: o.slug,
@@ -355,52 +401,86 @@ async function DirectoryTab() {
         memberCount: o.memberCount,
         createdLabel: formatDay(o.createdAt),
       }))}
-      users={users.map((u) => ({
+      users={users.items.map((u) => ({
         id: u.id,
         name: u.name,
         email: u.email,
         pendingDeletion: u.pendingDeletion,
         membershipCount: u.membershipCount,
         joinedLabel: formatDay(u.createdAt),
+        emailVerified: u.emailVerified,
+        isPlatformAdmin: u.isPlatformAdmin,
       }))}
     />
   );
 }
 
-async function JobsTab({ stats, status }: { stats: PlatformStats; status: JobStatusName | null }) {
-  const jobs = await listRecentJobs({
-    limit: 50,
-    status: (status ?? undefined) as JobStatusFilter,
-  });
+async function JobsTab({
+  stats,
+  status,
+  sp,
+}: {
+  stats: PlatformStats;
+  status: JobStatusName | null;
+  sp: SearchParamsRecord;
+}) {
+  const type = parseJobTypeParam(sp.type);
+  const q = parseSearchParam(sp.q);
+  const size = parseJobPageSize(sp.size);
+  const requestedPage = parsePageParam(sp.page);
+
+  const [result, counts, types] = await Promise.all([
+    listJobsPage({
+      status: (status ?? undefined) as JobStatusFilter,
+      type: type || undefined,
+      q: q || undefined,
+      page: requestedPage,
+      pageSize: size,
+    }),
+    jobStatusCountsFiltered({ type: type || undefined, q: q || undefined }),
+    listJobTypes(),
+  ]);
+  const jobs = result.items;
+  // A type that no longer exists on record (e.g. old bookmark) still shows as an option.
+  const typeOptions = type && !types.includes(type) ? [...types, type].sort() : types;
+  const allCount = JOB_STATUS_ORDER.reduce((n, st) => n + counts[st], 0);
+
+  const base = {
+    tab: "jobs",
+    status: status ?? "",
+    type,
+    q,
+    size,
+  };
+  const jobsHref = (over: Record<string, string | number | null>) =>
+    adminHref({ ...base, ...over });
+  const filtered = Boolean(status || type || q);
+
   const filters: Array<{ id: JobStatusName | null; label: string; n: number }> = [
-    {
-      id: null,
-      label: "All",
-      n: JOB_STATUS_ORDER.reduce((n, s) => n + stats.jobs[s], 0),
-    },
-    ...JOB_STATUS_ORDER.map((s) => ({
-      id: s,
-      label: s[0]?.toUpperCase() + s.slice(1),
-      n: stats.jobs[s],
+    { id: null, label: "All", n: allCount },
+    ...JOB_STATUS_ORDER.map((st) => ({
+      id: st,
+      label: st[0]?.toUpperCase() + st.slice(1),
+      n: counts[st],
     })),
   ];
 
   return (
     <div className="flex flex-col gap-6">
       <Panel
-        title="Recent jobs"
-        description={`Showing up to 50 most recently updated${status ? ` · filtered to ${status}` : ""}`}
+        title="Background jobs"
+        description="Every job on record, most recently updated first. Filter by status, type or text."
         action={<RetryAllDeadButton count={stats.jobs.dead} />}
       >
-        <div className="border-b px-5 py-3">
-          <nav aria-label="Filter jobs by status" className="-mx-1 overflow-x-auto px-1">
-            <ul className="flex w-max gap-1.5">
+        <div className="flex flex-col gap-3 border-b px-5 py-3">
+          <nav aria-label="Filter jobs by status">
+            <ul className="flex flex-wrap gap-1.5">
               {filters.map((f) => {
                 const active = f.id === status;
                 return (
                   <li key={f.label}>
                     <Link
-                      href={f.id ? `/admin?tab=jobs&status=${f.id}` : "/admin?tab=jobs"}
+                      href={jobsHref({ status: f.id ?? "", page: 1 })}
                       aria-current={active ? "true" : undefined}
                       className={cn(
                         "inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors focus-ring",
@@ -417,11 +497,51 @@ async function JobsTab({ stats, status }: { stats: PlatformStats; status: JobSta
               })}
             </ul>
           </nav>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterForm
+              label="Search and filter jobs"
+              hidden={[
+                { name: "tab", value: "jobs" },
+                { name: "status", value: status ?? "" },
+              ]}
+            >
+              <SearchField
+                name="q"
+                defaultValue={q}
+                placeholder="Search id, type, org/user or error…"
+                label="Search jobs by id, type, org or user id, or error"
+              />
+              <SelectField
+                name="type"
+                label="Filter jobs by type"
+                defaultValue={type}
+                options={[
+                  { value: "", label: "All types" },
+                  ...typeOptions.map((t) => ({ value: t, label: t })),
+                ]}
+              />
+              <SelectField
+                name="size"
+                label="Jobs per page"
+                defaultValue={String(size)}
+                options={JOB_PAGE_SIZES.map((n) => ({ value: String(n), label: `${n} per page` }))}
+              />
+            </FilterForm>
+            {filtered ? (
+              <Link
+                href="/admin?tab=jobs"
+                className="inline-flex min-h-9 items-center rounded-full px-3 text-sm font-semibold text-violet hover:underline focus-ring"
+              >
+                Clear filters
+              </Link>
+            ) : null}
+          </div>
         </div>
 
         {jobs.length === 0 ? (
           <p className="px-5 py-8 text-sm text-muted-foreground">
-            {status ? `No ${status} jobs.` : "No jobs have run yet."}
+            {filtered ? "No jobs match these filters." : "No jobs have run yet."}
           </p>
         ) : (
           <ul className="divide-y">
@@ -437,6 +557,9 @@ async function JobsTab({ stats, status }: { stats: PlatformStats; status: JobSta
                   </p>
                   <p className="mt-1 break-all text-[13px] text-muted-foreground">
                     org/user {j.orgId} · attempt {j.attempts}/{j.maxAttempts}
+                  </p>
+                  <p className="mt-0.5 break-all font-mono text-[13px] text-muted-foreground">
+                    id {j.id}
                   </p>
                   <p className="mt-0.5 text-[13px] text-muted-foreground">
                     {j.status === "pending" ? "Runs at" : "Updated"}{" "}
@@ -454,6 +577,16 @@ async function JobsTab({ stats, status }: { stats: PlatformStats; status: JobSta
             ))}
           </ul>
         )}
+
+        <Pagination
+          page={result.page}
+          pageSize={result.pageSize}
+          total={result.total}
+          totalPages={result.totalPages}
+          noun="jobs"
+          prevHref={jobsHref({ page: result.page - 1 })}
+          nextHref={jobsHref({ page: result.page + 1 })}
+        />
       </Panel>
     </div>
   );
@@ -464,7 +597,9 @@ async function JobsTab({ stats, status }: { stats: PlatformStats; status: JobSta
  * re-checked in every server action). One page, URL-synced views:
  *   /admin                    overview (KPIs, queue summary, newest, controls)
  *   /admin?tab=directory      every workspace + user, hard-delete actions
- *   /admin?tab=jobs[&status=] background jobs, status filter, retry dead jobs
+ *   /admin?tab=jobs[&status=&type=&q=&size=&page=]
+ *                             background jobs, status/type/text filters, paging, retry dead jobs
+ *   Directory lists page independently via &opage= / &upage= (search &oq=/&uq=, filters &ofilter=/&ufilter=).
  * The old /admin/directory and /admin/jobs URLs redirect here.
  */
 export default async function PlatformPage({ searchParams }: { searchParams: SearchParams }) {
@@ -537,8 +672,8 @@ export default async function PlatformPage({ searchParams }: { searchParams: Sea
       <TabStrip active={tab} stats={stats} />
 
       {tab === "overview" ? <OverviewTab stats={stats} /> : null}
-      {tab === "directory" ? <DirectoryTab /> : null}
-      {tab === "jobs" ? <JobsTab stats={stats} status={status} /> : null}
+      {tab === "directory" ? <DirectoryTab sp={sp} /> : null}
+      {tab === "jobs" ? <JobsTab stats={stats} status={status} sp={sp} /> : null}
     </div>
   );
 }
