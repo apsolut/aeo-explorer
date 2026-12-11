@@ -102,13 +102,13 @@ describe("queue + runner (blueprint Phase 6)", () => {
     expect(s1.rescheduled).toBe(1);
     let job = await jobById(id);
     expect(job?.status).toBe("pending");
-    expect((job?.payload as { phase: string }).phase).toBe("poll");
+    expect((job?.payload as { phase: string } | undefined)?.phase).toBe("poll");
     expect(job?.attempts).toBe(0); // continuations never count as retries
 
     const s2 = await runPendingJobs({ database: db });
     expect(s2.rescheduled).toBe(1);
     job = await jobById(id);
-    expect((job?.payload as { phase: string }).phase).toBe("collect");
+    expect((job?.payload as { phase: string } | undefined)?.phase).toBe("collect");
 
     const s3 = await runPendingJobs({ database: db });
     expect(s3.done).toBe(1);

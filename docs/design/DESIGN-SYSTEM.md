@@ -6,7 +6,7 @@ them into oklch and writes them into `src/app/globals.css` and [`tokens.css`](./
 Tailwind v4 theme is in [`tailwind-theme.css`](./tailwind-theme.css).
 
 Measured values come from the running app (headless Chromium, computed styles) and from the source.
-Anything marked *(inferred)* is a design intention that has not been measured.
+Anything marked _(inferred)_ is a design intention that has not been measured.
 
 > Originality note: the direction took inspiration from friendly growth-analytics products, but every
 > token, component, illustration and line of copy here is original. Do not copy another company's logo,
@@ -20,7 +20,7 @@ Anything marked *(inferred)* is a design intention that has not been measured.
 company, and what to do next to be recommended more.
 
 **Feel:** friendly, optimistic, a growth tool rather than a monitoring console. Bright cool-white
-surfaces, generous rounded cards, one warm colour (coral) that always means *you* or *do this*, one cool
+surfaces, generous rounded cards, one warm colour (coral) that always means _you_ or _do this_, one cool
 colour (violet) for everything else that matters, and calm greys for the rest.
 
 **Three rules that decide every screen**
@@ -38,14 +38,14 @@ glassmorphism, no ellipsis truncation, no text under 13px in the app.
 
 **Signature elements**
 
-| Element | Where | Why |
-| --- | --- | --- |
-| Coral→violet mesh with soft grain | Auth art panel, landing hero backdrop | The one expressive surface; everything else is calm |
-| Chance-to-win dots | Questions table, previews | A friendly 1–5 scale instead of a raw percentage |
-| Intent pills | Next to each buyer question | Shows *why* someone asks: Comparison, Research, Buying, Alternatives, How-to |
-| Sparklines | Questions, KPI cards | Direction at a glance, no axes |
-| Next-steps card | Overview, Next steps page | The product ends in an action, not a chart |
-| Pill tabs | Date ranges, filters | Soft track with a white thumb |
+| Element                           | Where                                 | Why                                                                          |
+| --------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------- |
+| Coral→violet mesh with soft grain | Auth art panel, landing hero backdrop | The one expressive surface; everything else is calm                          |
+| Chance-to-win dots                | Questions table, previews             | A friendly 1–5 scale instead of a raw percentage                             |
+| Intent pills                      | Next to each buyer question           | Shows _why_ someone asks: Comparison, Research, Buying, Alternatives, How-to |
+| Sparklines                        | Questions, KPI cards                  | Direction at a glance, no axes                                               |
+| Next-steps card                   | Overview, Next steps page             | The product ends in an action, not a chart                                   |
+| Pill tabs                         | Date ranges, filters                  | Soft track with a white thumb                                                |
 
 ---
 
@@ -56,78 +56,78 @@ glassmorphism, no ellipsis truncation, no text under 13px in the app.
 All pairs below are measured WCAG 2.1 contrast ratios (`theme-contrast.test.ts` enforces the text pairs
 at build time).
 
-| Token | Light | Dark |
-| --- | --- | --- |
-| `--background` | `#F7F7FB` | `#121126` |
-| `--foreground` | `#1D1B33` | `#F2F1FA` |
-| `--card` | `#FFFFFF` | `#1B1A33` |
-| `--card-foreground` | `#1D1B33` | `#F2F1FA` |
-| `--popover` | `#FFFFFF` | `#201F3B` |
-| `--popover-foreground` | `#1D1B33` | `#F2F1FA` |
-| `--primary` | `#D7354A` | `#F2545B` |
-| `--primary-foreground` | `#FFFFFF` | `#1D1B33` |
-| `--secondary` | `#EFEEF6` | `#26244A` |
-| `--secondary-foreground` | `#1D1B33` | `#F2F1FA` |
-| `--muted` | `#F0EFF6` | `#24223F` |
-| `--muted-foreground` | `#5E5C78` | `#A9A7C4` |
-| `--accent` | `#F3F1FF` | `#2A2752` |
-| `--accent-foreground` | `#3F35B8` | `#D9D5FF` |
-| `--destructive` | `#C8283B` | `#E0505E` |
-| `--destructive-foreground` | `#FFFFFF` | `#14132A` |
-| `--success` | `#0E7C5A` | `#3DC48F` |
-| `--warning` | `#A65A00` | `#E0A33A` |
-| `--border` | `#D9D8E6` | `#3A3863` |
-| `--input` | `#D2D1E0` | `#403E6B` |
-| `--ring` | `#5B4FE0` | `#8F86F2` |
-| `--coral` | `#F2545B` | `#F57A80` |
-| `--coral-soft` | `#FFE8E6` | `#3A1E2C` |
-| `--violet` | `#5B4FE0` | `#8F86F2` |
-| `--violet-soft` | `#F3F1FF` | `#26244A` |
-| `--good` | `#0E7C5A` | `#3DC48F` |
-| `--good-soft` | `#E3F4EC` | `#173A30` |
-| `--bad` | `#A65A00` | `#E0A33A` |
-| `--bad-soft` | `#FCF0DF` | `#3A2C15` |
-| `--sidebar` | `#FFFFFF` | `#15142C` |
-| `--sidebar-foreground` | `#1D1B33` | `#F2F1FA` |
-| `--sidebar-primary` | `#D7354A` | `#F2545B` |
-| `--sidebar-primary-foreground` | `#FFFFFF` | `#1D1B33` |
-| `--sidebar-accent` | `#FFE8E6` | `#2A2346` |
-| `--sidebar-accent-foreground` | `#1D1B33` | `#F2F1FA` |
-| `--sidebar-border` | `#E7E6F0` | `#2E2C52` |
-| `--sidebar-ring` | `#5B4FE0` | `#8F86F2` |
-| `--chart-1` | `#D7354A` | `#F57A80` |
-| `--chart-2` | `#5B4FE0` | `#8F86F2` |
-| `--chart-3` | `#00838F` | `#3FB6C2` |
-| `--chart-4` | `#C27C00` | `#E0A33A` |
-| `--chart-5` | `#4A5068` | `#7A8099` |
-| `--cat-1` | `#5B4FE0` | `#8F86F2` |
-| `--cat-2` | `#00838F` | `#3FB6C2` |
-| `--cat-3` | `#C27C00` | `#E0A33A` |
-| `--cat-4` | `#1F5F99` | `#4F86D6` |
-| `--cat-5` | `#B5528F` | `#D985BD` |
-| `--cat-6` | `#4A5068` | `#7A8099` |
-| `--cat-7` | `#3292CC` | `#9BD3F5` |
-| `--cat-8` | `#7A5230` | `#B07A55` |
-**Measured contrast (light / dark)**
+| Token                                | Light     | Dark      |
+| ------------------------------------ | --------- | --------- |
+| `--background`                       | `#F7F7FB` | `#121126` |
+| `--foreground`                       | `#1D1B33` | `#F2F1FA` |
+| `--card`                             | `#FFFFFF` | `#1B1A33` |
+| `--card-foreground`                  | `#1D1B33` | `#F2F1FA` |
+| `--popover`                          | `#FFFFFF` | `#201F3B` |
+| `--popover-foreground`               | `#1D1B33` | `#F2F1FA` |
+| `--primary`                          | `#D7354A` | `#F2545B` |
+| `--primary-foreground`               | `#FFFFFF` | `#1D1B33` |
+| `--secondary`                        | `#EFEEF6` | `#26244A` |
+| `--secondary-foreground`             | `#1D1B33` | `#F2F1FA` |
+| `--muted`                            | `#F0EFF6` | `#24223F` |
+| `--muted-foreground`                 | `#5E5C78` | `#A9A7C4` |
+| `--accent`                           | `#F3F1FF` | `#2A2752` |
+| `--accent-foreground`                | `#3F35B8` | `#D9D5FF` |
+| `--destructive`                      | `#C8283B` | `#E0505E` |
+| `--destructive-foreground`           | `#FFFFFF` | `#14132A` |
+| `--success`                          | `#0E7C5A` | `#3DC48F` |
+| `--warning`                          | `#A65A00` | `#E0A33A` |
+| `--border`                           | `#D9D8E6` | `#3A3863` |
+| `--input`                            | `#D2D1E0` | `#403E6B` |
+| `--ring`                             | `#5B4FE0` | `#8F86F2` |
+| `--coral`                            | `#F2545B` | `#F57A80` |
+| `--coral-soft`                       | `#FFE8E6` | `#3A1E2C` |
+| `--violet`                           | `#5B4FE0` | `#8F86F2` |
+| `--violet-soft`                      | `#F3F1FF` | `#26244A` |
+| `--good`                             | `#0E7C5A` | `#3DC48F` |
+| `--good-soft`                        | `#E3F4EC` | `#173A30` |
+| `--bad`                              | `#A65A00` | `#E0A33A` |
+| `--bad-soft`                         | `#FCF0DF` | `#3A2C15` |
+| `--sidebar`                          | `#FFFFFF` | `#15142C` |
+| `--sidebar-foreground`               | `#1D1B33` | `#F2F1FA` |
+| `--sidebar-primary`                  | `#D7354A` | `#F2545B` |
+| `--sidebar-primary-foreground`       | `#FFFFFF` | `#1D1B33` |
+| `--sidebar-accent`                   | `#FFE8E6` | `#2A2346` |
+| `--sidebar-accent-foreground`        | `#1D1B33` | `#F2F1FA` |
+| `--sidebar-border`                   | `#E7E6F0` | `#2E2C52` |
+| `--sidebar-ring`                     | `#5B4FE0` | `#8F86F2` |
+| `--chart-1`                          | `#D7354A` | `#F57A80` |
+| `--chart-2`                          | `#5B4FE0` | `#8F86F2` |
+| `--chart-3`                          | `#00838F` | `#3FB6C2` |
+| `--chart-4`                          | `#C27C00` | `#E0A33A` |
+| `--chart-5`                          | `#4A5068` | `#7A8099` |
+| `--cat-1`                            | `#5B4FE0` | `#8F86F2` |
+| `--cat-2`                            | `#00838F` | `#3FB6C2` |
+| `--cat-3`                            | `#C27C00` | `#E0A33A` |
+| `--cat-4`                            | `#1F5F99` | `#4F86D6` |
+| `--cat-5`                            | `#B5528F` | `#D985BD` |
+| `--cat-6`                            | `#4A5068` | `#7A8099` |
+| `--cat-7`                            | `#3292CC` | `#9BD3F5` |
+| `--cat-8`                            | `#7A5230` | `#B07A55` |
+| **Measured contrast (light / dark)** |
 
-| Pair | Light | Dark | Use |
-| --- | --- | --- | --- |
-| foreground on background | 15.64 | 16.53 | body text |
-| foreground on card | 16.71 | 15.08 | card text |
-| muted-foreground on background | 6.00 | 7.95 | secondary text |
-| muted-foreground on card | 6.41 | 7.25 | captions in cards |
-| primary-foreground on primary | 4.67 | 4.93 | primary buttons (AA for 14px semibold) |
-| primary on card | 4.67 | 4.99 | coral links and "You" text |
-| accent-foreground on accent | 7.81 | 9.87 | violet chips |
-| good on good-soft | 4.55 | 5.63 | "up" delta chip |
-| bad on bad-soft | 4.57 | 6.11 | "down" delta chip |
-| violet on card | 5.77 | 5.52 | violet text, bars |
-| coral on card | 3.39 | 6.42 | **non-text only in light mode** (bars, dots, logo, icon tiles) |
-| border on card | 1.41 | 1.55 | hairlines (test requires ≥ 1.3) |
+| Pair                           | Light | Dark  | Use                                                            |
+| ------------------------------ | ----- | ----- | -------------------------------------------------------------- |
+| foreground on background       | 15.64 | 16.53 | body text                                                      |
+| foreground on card             | 16.71 | 15.08 | card text                                                      |
+| muted-foreground on background | 6.00  | 7.95  | secondary text                                                 |
+| muted-foreground on card       | 6.41  | 7.25  | captions in cards                                              |
+| primary-foreground on primary  | 4.67  | 4.93  | primary buttons (AA for 14px semibold)                         |
+| primary on card                | 4.67  | 4.99  | coral links and "You" text                                     |
+| accent-foreground on accent    | 7.81  | 9.87  | violet chips                                                   |
+| good on good-soft              | 4.55  | 5.63  | "up" delta chip                                                |
+| bad on bad-soft                | 4.57  | 6.11  | "down" delta chip                                              |
+| violet on card                 | 5.77  | 5.52  | violet text, bars                                              |
+| coral on card                  | 3.39  | 6.42  | **non-text only in light mode** (bars, dots, logo, icon tiles) |
+| border on card                 | 1.41  | 1.55  | hairlines (test requires ≥ 1.3)                                |
 
 **Rules**
 
-- `--coral` `#F2545B` is a *graphic* colour in light mode (3.39:1). Coral text always uses `--primary`
+- `--coral` `#F2545B` is a _graphic_ colour in light mode (3.39:1). Coral text always uses `--primary`
   `#D7354A` (4.67:1).
 - `--primary` is the coral action colour. Hover darkens it 12% with `color-mix(in oklab, var(--primary), black 12%)`.
 - `--violet` `#5B4FE0` is the focus ring (`--ring`), the "others" bar colour, progress dots and the
@@ -140,34 +140,34 @@ at build time).
 
 ### 2.2 Good and bad (data meaning)
 
-| Meaning | Colour | Soft | Icon | Text |
-| --- | --- | --- | --- | --- |
-| Good / up | `--good` `#0E7C5A` | `--good-soft` `#E3F4EC` | ↗ arrow | "+6 pts" |
-| Bad / down | `--bad` `#A65A00` (amber, not red) | `--bad-soft` `#FCF0DF` | ↘ arrow | "−4 pts" |
-| No change | `--muted-foreground` | `--muted` | — | "No change" |
-| No baseline | `--muted-foreground` | `--muted` | — | "No earlier data" |
+| Meaning     | Colour                             | Soft                    | Icon    | Text              |
+| ----------- | ---------------------------------- | ----------------------- | ------- | ----------------- |
+| Good / up   | `--good` `#0E7C5A`                 | `--good-soft` `#E3F4EC` | ↗ arrow | "+6 pts"          |
+| Bad / down  | `--bad` `#A65A00` (amber, not red) | `--bad-soft` `#FCF0DF`  | ↘ arrow | "−4 pts"          |
+| No change   | `--muted-foreground`               | `--muted`               | —       | "No change"       |
+| No baseline | `--muted-foreground`               | `--muted`               | —       | "No earlier data" |
 
 Red never means best and never means worse. Direction is always carried by the arrow and the sign as
 well as colour.
 
 ### 2.3 Chart and categorical palette (colour-blind safe)
 
-| Slot | Light | Dark | Role |
-| --- | --- | --- | --- |
-| `--chart-1` | `#D7354A` | `#F57A80` | **You** (the user's brand). Only coral series. |
-| `--chart-2` | `#5B4FE0` | `#8F86F2` | First comparison / "current period" |
-| `--chart-3` | `#00838F` | `#3FB6C2` | |
-| `--chart-4` | `#C27C00` | `#E0A33A` | |
-| `--chart-5` | `#4A5068` | `#7A8099` | "previous period" / neutral |
-| `--cat-1` | `#5B4FE0` | `#8F86F2` | competitor 1 |
-| `--cat-2` | `#00838F` | `#3FB6C2` | competitor 2 |
-| `--cat-3` | `#C27C00` | `#E0A33A` | competitor 3 |
-| `--cat-4` | `#1F5F99` | `#4F86D6` | competitor 4 |
-| `--cat-5` | `#B5528F` | `#D985BD` | competitor 5 |
-| `--cat-6` | `#4A5068` | `#7A8099` | competitor 6 |
-| `--cat-7` | `#3292CC` | `#9BD3F5` | competitor 7 |
-| `--cat-8` | `#7A5230` | `#B07A55` | competitor 8 |
-| `--cat-9..12` | repeat 1–4 | repeat 1–4 | overflow: rank 9+ also gets a direct label |
+| Slot          | Light      | Dark       | Role                                           |
+| ------------- | ---------- | ---------- | ---------------------------------------------- |
+| `--chart-1`   | `#D7354A`  | `#F57A80`  | **You** (the user's brand). Only coral series. |
+| `--chart-2`   | `#5B4FE0`  | `#8F86F2`  | First comparison / "current period"            |
+| `--chart-3`   | `#00838F`  | `#3FB6C2`  |                                                |
+| `--chart-4`   | `#C27C00`  | `#E0A33A`  |                                                |
+| `--chart-5`   | `#4A5068`  | `#7A8099`  | "previous period" / neutral                    |
+| `--cat-1`     | `#5B4FE0`  | `#8F86F2`  | competitor 1                                   |
+| `--cat-2`     | `#00838F`  | `#3FB6C2`  | competitor 2                                   |
+| `--cat-3`     | `#C27C00`  | `#E0A33A`  | competitor 3                                   |
+| `--cat-4`     | `#1F5F99`  | `#4F86D6`  | competitor 4                                   |
+| `--cat-5`     | `#B5528F`  | `#D985BD`  | competitor 5                                   |
+| `--cat-6`     | `#4A5068`  | `#7A8099`  | competitor 6                                   |
+| `--cat-7`     | `#3292CC`  | `#9BD3F5`  | competitor 7                                   |
+| `--cat-8`     | `#7A5230`  | `#B07A55`  | competitor 8                                   |
+| `--cat-9..12` | repeat 1–4 | repeat 1–4 | overflow: rank 9+ also gets a direct label     |
 
 Measured with Machado (2009) protanopia, deuteranopia and tritanopia matrices: the smallest CIE76 ΔE
 between any two of the eight light colours is **8.9** under any of the three simulations (dark: **7.1**).
@@ -193,25 +193,25 @@ No other fonts. `font-feature-settings` are left at defaults; numbers that line 
 **Floor:** no text below 13px anywhere in the app. Tailwind `text-xs` is redefined to 13px / 18px.
 Chart ticks are 13px. The automated check (§11) fails on any visible text node under 13px.
 
-| Role | Size / line height | Weight | Tracking | Where |
-| --- | --- | --- | --- | --- |
-| caption | 13 / 18 | 500 | 0 | timestamps, hints, table headers |
-| label | 13 / 18 | 600–700 | 0 | eyebrows, KPI titles, pill text |
-| body-sm | 14 / 20 | 400 | 0 | dense lists |
-| body (app base) | 14 / 22 | 400 | 0 | default app text |
-| body-lg | 16 / 26 | 400 | 0 | marketing paragraphs |
-| lead | 18 / 28 | 400 | 0 | hero subline |
-| h4 | 16 / 24 | 700 | 0 | card titles |
-| h3 | 20 / 28 | 700–800 | −0.01em | section titles (marketing) |
-| h2 | 24 / 32 | 800 | −0.015em | headline insight (sm+), marketing h2 on mobile |
-| h1-app | 28 / 36 | 800 | −0.02em | app page title |
-| auth title | 32 / 38 | 800 | −0.02em | sign in / sign up |
-| kpi | 40 / 44 | 800 | −0.03em | KPI values, tabular |
-| display-md | 44 / 50 | 800 | −0.03em | marketing h2 (lg) |
-| display | 60 / 64 | 800 | −0.035em | landing hero (lg, `text-6xl`); 36/40 on mobile |
+| Role            | Size / line height | Weight  | Tracking | Where                                          |
+| --------------- | ------------------ | ------- | -------- | ---------------------------------------------- |
+| caption         | 13 / 18            | 500     | 0        | timestamps, hints, table headers               |
+| label           | 13 / 18            | 600–700 | 0        | eyebrows, KPI titles, pill text                |
+| body-sm         | 14 / 20            | 400     | 0        | dense lists                                    |
+| body (app base) | 14 / 22            | 400     | 0        | default app text                               |
+| body-lg         | 16 / 26            | 400     | 0        | marketing paragraphs                           |
+| lead            | 18 / 28            | 400     | 0        | hero subline                                   |
+| h4              | 16 / 24            | 700     | 0        | card titles                                    |
+| h3              | 20 / 28            | 700–800 | −0.01em  | section titles (marketing)                     |
+| h2              | 24 / 32            | 800     | −0.015em | headline insight (sm+), marketing h2 on mobile |
+| h1-app          | 28 / 36            | 800     | −0.02em  | app page title                                 |
+| auth title      | 32 / 38            | 800     | −0.02em  | sign in / sign up                              |
+| kpi             | 40 / 44            | 800     | −0.03em  | KPI values, tabular                            |
+| display-md      | 44 / 50            | 800     | −0.03em  | marketing h2 (lg)                              |
+| display         | 60 / 64            | 800     | −0.035em | landing hero (lg, `text-6xl`); 36/40 on mobile |
 
 Wrapping: `overflow-wrap: break-word` on body and text elements; `.break-anywhere` for URLs and ids.
-Headlines use `text-wrap: balance` where supported *(progressive)*. Nothing uses `truncate`,
+Headlines use `text-wrap: balance` where supported _(progressive)_. Nothing uses `truncate`,
 `line-clamp` or `text-overflow: ellipsis`.
 
 ---
@@ -220,14 +220,14 @@ Headlines use `text-wrap: balance` where supported *(progressive)*. Nothing uses
 
 **Base unit 4px.** Scale: 4, 8, 12, 16, 20, 24, 28, 32, 40, 48, 64, 80, 96, 128.
 
-| Context | Value |
-| --- | --- |
-| Card padding | 20px (`p-5`), 28px for the headline insight on sm+ |
-| Card gap inside | 20px (`gap-5`) |
-| Grid gaps (app) | 16px between cards, 24–32px between sections |
-| Page padding (app) | 16px mobile, 32px from sm; 24px / 32px vertical |
+| Context                  | Value                                                                      |
+| ------------------------ | -------------------------------------------------------------------------- |
+| Card padding             | 20px (`p-5`), 28px for the headline insight on sm+                         |
+| Card gap inside          | 20px (`gap-5`)                                                             |
+| Grid gaps (app)          | 16px between cards, 24–32px between sections                               |
+| Page padding (app)       | 16px mobile, 32px from sm; 24px / 32px vertical                            |
 | Marketing section rhythm | 80px vertical mobile, 96px lg (`py-20 lg:py-24`); side padding 20px / 32px |
-| Row height (lists) | min 52px; 14px vertical padding |
+| Row height (lists)       | min 52px; 14px vertical padding                                            |
 
 **Radius:** sm 8px (inputs inner, small chips), md 10px, lg 12px (popovers, tooltips, inputs), xl 18px
 (cards, headline, KPI, tour popover), 2xl 24px (marketing panels, auth art cards), pill 999px (buttons,
@@ -238,14 +238,14 @@ falls back to `currentColor`). Inputs use `--input` `#D2D1E0`. Sidebar border `#
 
 **Shadows (light):**
 
-| Token | Value | Use |
-| --- | --- | --- |
-| xs | `0 1px 2px rgba(29,27,51,.05)` | inputs, small chips |
-| sm | `0 2px 10px rgba(29,27,51,.06)` | cards (default) |
-| md | `0 1px 0 rgba(29,27,51,.04), 0 8px 24px -8px rgba(29,27,51,.12)` | dropdowns, hovered cards |
-| lg | `0 1px 0 rgba(29,27,51,.04), 0 24px 48px -16px rgba(29,27,51,.22)` | tour popover, auth floating cards |
+| Token | Value                                                              | Use                               |
+| ----- | ------------------------------------------------------------------ | --------------------------------- |
+| xs    | `0 1px 2px rgba(29,27,51,.05)`                                     | inputs, small chips               |
+| sm    | `0 2px 10px rgba(29,27,51,.06)`                                    | cards (default)                   |
+| md    | `0 1px 0 rgba(29,27,51,.04), 0 8px 24px -8px rgba(29,27,51,.12)`   | dropdowns, hovered cards          |
+| lg    | `0 1px 0 rgba(29,27,51,.04), 0 24px 48px -16px rgba(29,27,51,.22)` | tour popover, auth floating cards |
 
-Dark mode uses the same geometry with black at 2–3× opacity *(inferred from token file)*.
+Dark mode uses the same geometry with black at 2–3× opacity _(inferred from token file)_.
 
 **Z-index layers:** content 0; sticky app header 30; marketing header 40; dropdowns/popovers 50 (Radix);
 dialogs/drawer 50; welcome tour 60; toasts 100.
@@ -256,13 +256,13 @@ dialogs/drawer 50; welcome tour 60; toasts 100.
 
 ### 5.1 Grid and breakpoints
 
-| Name | Min width | Behaviour |
-| --- | --- | --- |
-| base | 0 | single column, 16px page padding, mobile drawer nav |
-| sm | 640px | two-up KPI grid, inline form rows |
-| md | 768px | sidebar appears (256px), questions table shows all columns |
-| lg | 1024px | auth split screen, 4-up KPI row, 2-up content grids |
-| xl | 1280px | app content caps at 1280px; marketing container 1200px |
+| Name | Min width | Behaviour                                                  |
+| ---- | --------- | ---------------------------------------------------------- |
+| base | 0         | single column, 16px page padding, mobile drawer nav        |
+| sm   | 640px     | two-up KPI grid, inline form rows                          |
+| md   | 768px     | sidebar appears (256px), questions table shows all columns |
+| lg   | 1024px    | auth split screen, 4-up KPI row, 2-up content grids        |
+| xl   | 1280px    | app content caps at 1280px; marketing container 1200px     |
 
 - App content: `max-w-[1280px]`, padding 16px (32px from sm).
 - Marketing container: 1200px, padding 20px (32px from sm).
@@ -304,6 +304,7 @@ dialogs/drawer 50; welcome tour 60; toasts 100.
   Settings, closes on route change, focus trapped, Esc closes.
 
 ---
+
 ## 6. Components
 
 Each entry: anatomy, measurements, states, responsive rules, and when to use it. Paths are relative to
@@ -377,8 +378,8 @@ Each entry: anatomy, measurements, states, responsive rules, and when to use it.
 - Anatomy: title 14px/600 muted · optional Delta top-right · value 40/44 800 tabular · optional
   sparkline 112×40 in coral (you) · hint 13px muted, plain sentence ("Share of all brand mentions: you
   and your competitors together.").
-- Overview labels: *Mentioned in answers*, *Share of voice*, *Times you were named*, *Engines that
-  recommend you*.
+- Overview labels: _Mentioned in answers_, _Share of voice_, _Times you were named_, _Engines that
+  recommend you_.
 
 ### 6.8 Delta (`shared/components/growth/delta.tsx`)
 
@@ -406,7 +407,7 @@ empty = `--violet` at 20%. Always followed by the label (Very low, Low, Medium, 
 - 24px pill, 10px padding, 13px/600. `guessIntent()` classifies from the wording.
 - Colours: Comparison violet-soft/violet · Research cat-2 tint with 25% darker text (≥ 4.5:1) ·
   Buying good-soft/good · Alternatives cat-4 tint/cat-4 · How-to muted.
-- Purpose: tells the reader *why* a buyer asks, so the next step makes sense.
+- Purpose: tells the reader _why_ a buyer asks, so the next step makes sense.
 
 ### 6.11 Mini sparkline (`shared/components/growth/mini-sparkline.tsx`)
 
@@ -438,7 +439,7 @@ empty = `--violet` at 20%. Always followed by the label (Very low, Low, Medium, 
 
 - Background: `.fg-gradient` (coral `#F2545B` top-left → violet `#5B4FE0` bottom-right, two radial
   highlights) + `.fg-grain` (inline SVG feTurbulence noise at 7% opacity, `mix-blend-mode: soft-light`)
-  + two blurred blobs (white 20%, violet 50%).
+  - two blurred blobs (white 20%, violet 50%).
 - Desktop (lg+): 56% column, full viewport height, padding 40px (56px xl). Top: "Demo data · Northwind
   Analytics" chip (dark 38% fill for contrast) and a 34px/800 white headline. Middle: 560×460 stage with
   three floating cards (290px share-of-voice card tilted −5°, 270px engine bars tilted 4°, 340px
@@ -468,7 +469,7 @@ empty = `--violet` at 20%. Always followed by the label (Very low, Low, Medium, 
 
 - Card surface, centred, 48px violet-soft icon tile, 16px/700 title, 14px muted body (max 56ch),
   actions in a wrapping row (primary first).
-- Copy explains *why* it is empty and the one action that fills it.
+- Copy explains _why_ it is empty and the one action that fills it.
 
 ### 6.18 Forms
 
@@ -572,21 +573,22 @@ Trends (`/visibility`), AI engines (`/models`), Activity and Settings inherit to
 components; they were not restructured in this pass.
 
 ---
+
 ## 8. Motion
 
-| Token | Value | Use |
-| --- | --- | --- |
-| fast | 120ms `cubic-bezier(.2,0,0,1)` | hover colour, press |
-| base | 180ms `cubic-bezier(.2,0,0,1)` | card lift, tab thumb, popover move |
-| enter | 420ms `cubic-bezier(.16,1,.3,1)` (`--ease-out-soft`) | entrances |
-| stagger | 60ms × `--i` | lists of entering cards |
-| float | 7s ease-in-out infinite, ±6px + `--tilt` rotation | auth art cards only |
+| Token   | Value                                                | Use                                |
+| ------- | ---------------------------------------------------- | ---------------------------------- |
+| fast    | 120ms `cubic-bezier(.2,0,0,1)`                       | hover colour, press                |
+| base    | 180ms `cubic-bezier(.2,0,0,1)`                       | card lift, tab thumb, popover move |
+| enter   | 420ms `cubic-bezier(.16,1,.3,1)` (`--ease-out-soft`) | entrances                          |
+| stagger | 60ms × `--i`                                         | lists of entering cards            |
+| float   | 7s ease-in-out infinite, ±6px + `--tilt` rotation    | auth art cards only                |
 
 Keyframes in `globals.css`: `fg-rise` (opacity 0→1, translateY 12px→0), `fg-fade`, `fg-float`.
 Classes: `.fg-rise` (uses `--i` for delay), `.fg-float` (uses `--tilt`).
 
 - Nothing moves on its own in the app except the tour spotlight sliding between targets (200ms).
-- Charts animate once on first paint (Recharts default 400ms) *(inferred acceptable)*.
+- Charts animate once on first paint (Recharts default 400ms) _(inferred acceptable)_.
 - `prefers-reduced-motion: reduce`: `.fg-rise`, `.fg-float` and the tour transitions are switched off;
   elements render in their final position. Screenshots are taken with reduced motion on.
 - No parallax, no scroll-jacking, no auto-playing video.
@@ -598,25 +600,25 @@ Classes: `.fg-rise` (uses `--i` for delay), `.fg-float` (uses `--tilt`).
 **Voice:** a helpful growth coach. Short sentences. Outcome first. Numbers with units. No hype words
 ("revolutionary", "unleash"), no developer jargon in the UI.
 
-| Instead of | Write |
-| --- | --- |
-| prompt, query, monitor prompt | question, buyer question |
-| citation, cited URL | source, website the engines quote |
-| model, LLM, `gpt-5`, `claude-sonnet-4` | AI engine, ChatGPT, Claude (via `engineName()`) |
-| run, scan | check |
-| BYOK, provider key, OpenRouter | your AI accounts, connect an AI account |
-| action plan | next steps |
-| visibility (as a nav label) | Trends |
-| simulated / simulator output | sample data, "these numbers are made up to show how the app works" |
-| Main brand | You |
-| Del / Own | Delete / This is us |
-| latency 1234 ms | (don't show it) |
+| Instead of                             | Write                                                              |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| prompt, query, monitor prompt          | question, buyer question                                           |
+| citation, cited URL                    | source, website the engines quote                                  |
+| model, LLM, `gpt-5`, `claude-sonnet-4` | AI engine, ChatGPT, Claude (via `engineName()`)                    |
+| run, scan                              | check                                                              |
+| BYOK, provider key, OpenRouter         | your AI accounts, connect an AI account                            |
+| action plan                            | next steps                                                         |
+| visibility (as a nav label)            | Trends                                                             |
+| simulated / simulator output           | sample data, "these numbers are made up to show how the app works" |
+| Main brand                             | You                                                                |
+| Del / Own                              | Delete / This is us                                                |
+| latency 1234 ms                        | (don't show it)                                                    |
 
 - Headings say what the reader gets: "Who AI recommends", "Gaining or losing ground", "Websites the
   engines quote", "Your next steps".
 - Empty states say why it is empty and the one thing to do.
 - Every number has a label in words and, where useful, a comparison ("+3 pts vs previous 30 days").
-- Dates: "Dec 11", "3 hours ago". Percentages as whole numbers in the UI *(current practice)*.
+- Dates: "Dec 11", "3 hours ago". Percentages as whole numbers in the UI _(current practice)_.
 - Buttons are verbs: "Add question", "Run a check", "See 2 next steps".
 - Showcase visuals always use the fictional Northwind Analytics data and say "Demo data" or "Fictional
   example". Never put a real customer's data in marketing, docs or screenshots.
@@ -704,7 +706,7 @@ works with keyboard only, respects reduced motion.
 ## 13. Image slots and Higgsfield prompts
 
 The product uses **no photos**. Every visual is CSS/SVG built from real components with fictional data.
-There is one *optional* slot where a rendered 3D image could replace the CSS art; use it only if Alek
+There is one _optional_ slot where a rendered 3D image could replace the CSS art; use it only if Alek
 wants a richer auth panel. Never reuse another site's images.
 
 ### Slot A (optional): auth art panel, 3D variant

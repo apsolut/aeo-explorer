@@ -38,15 +38,15 @@ cp .env.example .env.local
 
 Edit `.env.local`. The minimum for local development:
 
-| Variable | Notes |
-| --- | --- |
-| `TURSO_DATABASE_URL` | `file:./local.db` for local development, a `libsql://` URL for production |
-| `TURSO_AUTH_TOKEN` | Only for a remote Turso database |
-| `BETTER_AUTH_SECRET` | 32+ random characters (`openssl rand -base64 32`) |
-| `AI_KEY_ENCRYPTION_SECRET` | Encrypts stored provider keys (`openssl rand -base64 32`) |
-| `CRON_SECRET` | Protects the background worker (`openssl rand -base64 24`) |
-| An AI provider key | For example `OPENROUTER_API_KEY` |
-| `RESEND_API_KEY` | Optional locally; emails fall back to the console |
+| Variable                   | Notes                                                                     |
+| -------------------------- | ------------------------------------------------------------------------- |
+| `TURSO_DATABASE_URL`       | `file:./local.db` for local development, a `libsql://` URL for production |
+| `TURSO_AUTH_TOKEN`         | Only for a remote Turso database                                          |
+| `BETTER_AUTH_SECRET`       | 32+ random characters (`openssl rand -base64 32`)                         |
+| `AI_KEY_ENCRYPTION_SECRET` | Encrypts stored provider keys (`openssl rand -base64 32`)                 |
+| `CRON_SECRET`              | Protects the background worker (`openssl rand -base64 24`)                |
+| An AI provider key         | For example `OPENROUTER_API_KEY`                                          |
+| `RESEND_API_KEY`           | Optional locally; emails fall back to the console                         |
 
 `.env.example` documents every variable.
 
@@ -90,15 +90,15 @@ or `legal@example.com`.
 For a live deployment, set these in your hosting provider (for example Vercel → Settings →
 Environment Variables) and redeploy, because `NEXT_PUBLIC_*` values are baked in at build time:
 
-| Variable | Shown as |
-| --- | --- |
-| `NEXT_PUBLIC_LEGAL_OPERATOR_NAME` | Operator / controller name |
-| `NEXT_PUBLIC_LEGAL_STREET` | Street and number |
-| `NEXT_PUBLIC_LEGAL_CITY_POSTAL_CODE` | Postal code and city |
-| `NEXT_PUBLIC_LEGAL_COUNTRY` | Country |
-| `NEXT_PUBLIC_LEGAL_EMAIL` | Legal contact email |
-| `NEXT_PUBLIC_LEGAL_PHONE` | Optional; the phone line is hidden when unset |
-| `NEXT_PUBLIC_LEGAL_WEBSITE` | Optional; the website line is hidden when unset |
+| Variable                             | Shown as                                        |
+| ------------------------------------ | ----------------------------------------------- |
+| `NEXT_PUBLIC_LEGAL_OPERATOR_NAME`    | Operator / controller name                      |
+| `NEXT_PUBLIC_LEGAL_STREET`           | Street and number                               |
+| `NEXT_PUBLIC_LEGAL_CITY_POSTAL_CODE` | Postal code and city                            |
+| `NEXT_PUBLIC_LEGAL_COUNTRY`          | Country                                         |
+| `NEXT_PUBLIC_LEGAL_EMAIL`            | Legal contact email                             |
+| `NEXT_PUBLIC_LEGAL_PHONE`            | Optional; the phone line is hidden when unset   |
+| `NEXT_PUBLIC_LEGAL_WEBSITE`          | Optional; the website line is hidden when unset |
 
 A German imprint (§5 DDG) needs a real name and postal address, so fill these in before going live.
 

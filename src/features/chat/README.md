@@ -26,10 +26,10 @@ my_metric: tool({
 
 ## Guarantees baked in
 
-| Concern | Where |
-|---|---|
-| Tenancy: tools can only see the caller's org | `tools.ts` closures over ctx; cross-org thread/api → 404 (e2e-tested) |
-| Cost: per-org daily token budget + per-member rate limit + kill switch (`JOBS_DISABLED=chat`) | route pre-checks; `usage_events` row per turn |
-| Reproducibility (rule 12): `model` + `prompt_version` on every assistant message | `persistence.ts` |
-| Prompt-injection posture: tool results are data, not instructions | system prompt (eval-gated) |
-| DB is the source of truth: client sends only the newest message | route + `ChatPanel` transport |
+| Concern                                                                                       | Where                                                                 |
+| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Tenancy: tools can only see the caller's org                                                  | `tools.ts` closures over ctx; cross-org thread/api → 404 (e2e-tested) |
+| Cost: per-org daily token budget + per-member rate limit + kill switch (`JOBS_DISABLED=chat`) | route pre-checks; `usage_events` row per turn                         |
+| Reproducibility (rule 12): `model` + `prompt_version` on every assistant message              | `persistence.ts`                                                      |
+| Prompt-injection posture: tool results are data, not instructions                             | system prompt (eval-gated)                                            |
+| DB is the source of truth: client sends only the newest message                               | route + `ChatPanel` transport                                         |

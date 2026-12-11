@@ -51,7 +51,7 @@ export function FilterBar({
     });
   }
 
-  function Picker({
+  function renderPicker({
     label,
     param,
     options,
@@ -63,7 +63,7 @@ export function FilterBar({
     if (options.length === 0) return null;
     const current = filters[param];
     return (
-      <DropdownMenu>
+      <DropdownMenu key={param}>
         <DropdownMenuTrigger asChild>
           <Button size="sm" variant={current ? "default" : "outline"}>
             {label}
@@ -91,40 +91,40 @@ export function FilterBar({
 
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="report-filter-bar">
-      {show.includes("model") ? (
-        <Picker
-          label="Engine"
-          param="model"
-          options={facets.models.map((m) => ({ value: m, label: m }))}
-        />
-      ) : null}
-      {show.includes("topic") ? (
-        <Picker
-          label="Topic"
-          param="topic"
-          options={facets.topics.map((t) => ({ value: t, label: t }))}
-        />
-      ) : null}
-      {show.includes("entity") ? (
-        <Picker
-          label="Brand"
-          param="entity"
-          options={facets.entities.map((e) => ({
-            value: e.entityId,
-            label: e.isOwned ? `${e.label} (${voice.badge.toLowerCase()})` : e.label,
-          }))}
-        />
-      ) : null}
-      {show.includes("owned") ? (
-        <Picker
-          label="Ownership"
-          param="owned"
-          options={[
-            { value: "owned", label: voice.filterOption },
-            { value: "competitor", label: "Competitors only" },
-          ]}
-        />
-      ) : null}
+      {show.includes("model")
+        ? renderPicker({
+            label: "Engine",
+            param: "model",
+            options: facets.models.map((m) => ({ value: m, label: m })),
+          })
+        : null}
+      {show.includes("topic")
+        ? renderPicker({
+            label: "Topic",
+            param: "topic",
+            options: facets.topics.map((t) => ({ value: t, label: t })),
+          })
+        : null}
+      {show.includes("entity")
+        ? renderPicker({
+            label: "Brand",
+            param: "entity",
+            options: facets.entities.map((e) => ({
+              value: e.entityId,
+              label: e.isOwned ? `${e.label} (${voice.badge.toLowerCase()})` : e.label,
+            })),
+          })
+        : null}
+      {show.includes("owned")
+        ? renderPicker({
+            label: "Ownership",
+            param: "owned",
+            options: [
+              { value: "owned", label: voice.filterOption },
+              { value: "competitor", label: "Competitors only" },
+            ],
+          })
+        : null}
 
       {active.length > 0 ? (
         <>

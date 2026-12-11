@@ -256,6 +256,12 @@ export function createAuth(db: Db) {
         });
       },
     },
+    account: {
+      // Security (GHSA-965c-763c-88jm): with magic link + Google sign-in, DB-stored
+      // OAuth state could be replayed as a magic-link token on better-auth < 1.7.7.
+      // Cookie-backed state closes that path. Remove after upgrading to >= 1.7.7.
+      storeStateStrategy: "cookie",
+    },
     socialProviders: {
       ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
         ? {

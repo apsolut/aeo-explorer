@@ -109,6 +109,7 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
   return (
     <style
       nonce={nonce}
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: shadcn chart CSS vars; keys are CSS.escape()d and colours whitelisted (SEC-14).
       dangerouslySetInnerHTML={{
         __html: Object.entries(THEMES)
           .map(

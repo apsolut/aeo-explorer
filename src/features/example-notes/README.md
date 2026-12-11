@@ -12,13 +12,13 @@ delete it in one commit:
 
 ## What it demonstrates
 
-| Pattern | Where |
-|---|---|
-| ctx-scoped queries via `getOrgDb(ctx)` + org_id filter (rules 1+2) | `queries.ts` |
-| `orgAction` pipeline: zod → context → permission → handler (rule 3) | `actions.ts` |
-| Plan limit gate before create (`checkLimit`) + paid feature flag (`hasFeature`) | `actions.ts` |
-| Idempotent background job, org derived from the row, payload-map extension via declaration merging (rule 7) | `jobs.ts` |
-| Metered + budgeted AI call through the registry, rule 12 fields stored (`summaryModel`, `summaryPromptVersion`) | `jobs.ts` |
-| 404-not-403 for cross-org ids | `queries.ts` + the detail page |
-| Domain table rules: org_id + index, member ownership, cuid2 (rule 8) | `lib/db/schema/example-notes.ts` |
-| Isolation tests extended to the feature surface | `example-notes.test.ts`, `tests/e2e/isolation.spec.ts` |
+| Pattern                                                                                                         | Where                                                  |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| ctx-scoped queries via `getOrgDb(ctx)` + org_id filter (rules 1+2)                                              | `queries.ts`                                           |
+| `orgAction` pipeline: zod → context → permission → handler (rule 3)                                             | `actions.ts`                                           |
+| Plan limit gate before create (`checkLimit`) + paid feature flag (`hasFeature`)                                 | `actions.ts`                                           |
+| Idempotent background job, org derived from the row, payload-map extension via declaration merging (rule 7)     | `jobs.ts`                                              |
+| Metered + budgeted AI call through the registry, rule 12 fields stored (`summaryModel`, `summaryPromptVersion`) | `jobs.ts`                                              |
+| 404-not-403 for cross-org ids                                                                                   | `queries.ts` + the detail page                         |
+| Domain table rules: org_id + index, member ownership, cuid2 (rule 8)                                            | `lib/db/schema/example-notes.ts`                       |
+| Isolation tests extended to the feature surface                                                                 | `example-notes.test.ts`, `tests/e2e/isolation.spec.ts` |

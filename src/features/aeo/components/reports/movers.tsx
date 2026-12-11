@@ -36,11 +36,14 @@ export function Movers({
 
   const hasPrior = rows.some((r) => r.change != null);
 
-  function List({ items, tone }: { items: BrandRow[]; tone: "up" | "down" }) {
+  function renderList({ items, tone }: { items: BrandRow[]; tone: "up" | "down" }) {
     const Icon = tone === "up" ? TrendingUpIcon : TrendingDownIcon;
     const colour = tone === "up" ? "text-good" : "text-bad";
     return (
-      <div className="flex h-full flex-col rounded-lg border bg-card p-4 text-card-foreground">
+      <div
+        key={tone}
+        className="flex h-full flex-col rounded-lg border bg-card p-4 text-card-foreground"
+      >
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Icon className={`size-3.5 ${colour}`} strokeWidth={1.75} />
           {tone === "up" ? "Gaining" : "Losing"} ground — last {days} days
@@ -86,8 +89,8 @@ export function Movers({
 
   return (
     <div className="grid gap-4 md:grid-cols-2" data-testid="visibility-movers">
-      <List items={gainers} tone="up" />
-      <List items={losers} tone="down" />
+      {renderList({ items: gainers, tone: "up" })}
+      {renderList({ items: losers, tone: "down" })}
     </div>
   );
 }

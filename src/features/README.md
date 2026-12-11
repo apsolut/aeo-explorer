@@ -9,6 +9,7 @@ Product-specific modules, independently evolvable.
 - `settings/` — account, org general, members page logic (Phase 3)
 
 ## Import rules (violations = task failed)
+
 - May import from `lib/*` and `shared/*`. Never from another feature.
 - Never import the raw db client. Data access only through the feature's own
   `queries.ts`; every exported query takes `ctx: AppContext`, obtains its db via
