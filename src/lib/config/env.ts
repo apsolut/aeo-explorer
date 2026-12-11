@@ -44,6 +44,14 @@ export const env = createEnv({
     JOBS_DISABLED: z.string().optional(), // comma-separated job types (kill switch), "*" = all
     /** Operator kill switch for MCP tools + /api/auth/mcp/* (1/true/yes/*). */
     MCP_DISABLED: z.string().optional(),
+    // --- Public showcase limits (see src/lib/showcase/limits.ts) ---
+    // Unset/false = unlimited (MIT self-host default; built-in safety caps still apply).
+    SHOWCASE_LIMITS_ENABLED: z.string().optional(),
+    SHOWCASE_MCP_RPM: z.string().optional(),
+    SHOWCASE_MCP_DAILY_LIMIT: z.string().optional(),
+    SHOWCASE_MAX_ANSWERS_PER_RESPONSE: z.string().optional(),
+    SHOWCASE_MAX_QUESTIONS_PER_ORG: z.string().optional(),
+    SHOWCASE_DAILY_CHECKS_LIMIT: z.string().optional(),
     ADMIN_EMAILS: z.string().optional(), // comma-separated allowlist for /admin (register 6)
     /**
      * Comma-separated org IDs that may spend the platform's own provider keys,
@@ -116,6 +124,8 @@ export const env = createEnv({
     NEXT_PUBLIC_LEGAL_EMAIL: z.string().optional(),
     NEXT_PUBLIC_LEGAL_PHONE: z.string().optional(),
     NEXT_PUBLIC_LEGAL_WEBSITE: z.string().optional(),
+    /** Built-in "Ask AI" chat. Off unless "true"/"1" (bring your own AI via MCP instead). */
+    NEXT_PUBLIC_ENABLE_ASK_AI: z.string().optional(),
   },
   experimental__runtimeEnv: {
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
@@ -126,6 +136,7 @@ export const env = createEnv({
     NEXT_PUBLIC_LEGAL_EMAIL: process.env.NEXT_PUBLIC_LEGAL_EMAIL,
     NEXT_PUBLIC_LEGAL_PHONE: process.env.NEXT_PUBLIC_LEGAL_PHONE,
     NEXT_PUBLIC_LEGAL_WEBSITE: process.env.NEXT_PUBLIC_LEGAL_WEBSITE,
+    NEXT_PUBLIC_ENABLE_ASK_AI: process.env.NEXT_PUBLIC_ENABLE_ASK_AI,
   },
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
   emptyStringAsUndefined: true,

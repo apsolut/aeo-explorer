@@ -68,7 +68,7 @@ export default async function AiModelsSettingsPage({
 
       <p className="text-xs text-muted-foreground">
         Keys are encrypted at rest and never leave the server. Without any key, visibility checks
-        run on the built-in simulator and results are labeled as sample data.
+        run on the built-in simulator and results are labeled as simulated.
       </p>
     </div>
   );

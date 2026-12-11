@@ -5,6 +5,14 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { env } from "@/lib/config/env";
 import { rateLimit } from "@/lib/rate-limit/fixed-window";
+import { checkDailyChecks } from "@/lib/showcase/enforce";
+import { UserFacingError } from "@/lib/tenancy/errors";
+import {
+  BUILT_IN_LIMITS,
+  effectiveQuestionCap,
+  getShowcaseLimits,
+  showcaseMessage,
+} from "@/lib/showcase/limits";
 import { aeoRunBlockedReason } from "@/lib/ai/usage"; // fail-closed spend gate for AEO runs (control-plane db inside; getOrgDb is data-plane only)
 import {
   aeoAiConfigs,
@@ -136,6 +144,16 @@ export const runAllActiveQueries = orgAction(
     const keyBlocked = keyGateBlockedReason(orgId, cfg);
     if (keyBlocked) {
       return { runsCreated: 0, queriesRun: active.length, error: keyBlocked };
+    }
+    // Public showcase: daily check allowance per workspace (no-op unless
+    // SHOWCASE_LIMITS_ENABLED=true; operator orgs exempt). Cost = questions checked.
+    const checksRefused = await checkDailyChecks(
+      orgId,
+      Math.min(active.length, 25),
+      isProtectedOrg(orgId),
+    );
+    if (checksRefused) {
+      return { runsCreated: 0, queriesRun: active.length, error: checksRefused };
     }
     const allowEnvKeys = isProtectedOrg(orgId);
     let effectiveModels = await getEffectiveAeoModels(ctx);
@@ -392,6 +410,10 @@ export const runSingleAeoQuery = orgAction(
     if (keyBlocked) {
       return { runsCreated: 0, error: keyBlocked };
     }
+    const checksRefused = await checkDailyChecks(orgId, 1, isProtectedOrg(orgId));
+    if (checksRefused) {
+      return { runsCreated: 0, error: checksRefused };
+    }
     const allowEnvKeys = isProtectedOrg(orgId);
     let effectiveModels = await getEffectiveAeoModels(ctx);
     if (!Array.isArray(effectiveModels) || effectiveModels.length === 0) {
@@ -558,6 +580,9 @@ export const addAeoQuery = orgAction(
       throw new Error("Rate limit exceeded for AEO writes. Please wait a minute.");
     }
     const db = getOrgDb(ctx);
+    // Built-in cap 25; the public showcase may tighten it (operator orgs exempt).
+    const showcase = getShowcaseLimits();
+    const questionCap = effectiveQuestionCap(showcase, isProtectedOrg(orgId));
 
     // Enforce max 25 queries per org (addQuery max25 per spec; run caps active slice to 25).
     // TOCTOU fixed: count + insert inside tx (SEC-29). Uses getOrgDb (Turso remote safe, never local.db).
@@ -567,9 +592,13 @@ export const addAeoQuery = orgAction(
         .from(aeoQueries)
         .where(eq(aeoQueries.orgId, orgId));
       const current = (countRes[0] as any)?.count ?? 0;
-      if (current >= 25) {
-        throw new Error(
-          "Maximum of 25 queries per organization. Delete unused queries to add more.",
+      if (current >= questionCap) {
+        throw new UserFacingError(
+          showcase.enabled && questionCap < BUILT_IN_LIMITS.questionsPerOrg
+            ? showcaseMessage(
+                `You can track up to ${questionCap} questions per workspace. Delete one to add another.`,
+              )
+            : `Maximum of ${questionCap} queries per organization. Delete unused queries to add more.`,
         );
       }
 

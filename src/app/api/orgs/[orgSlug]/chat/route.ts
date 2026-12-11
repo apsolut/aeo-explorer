@@ -20,6 +20,8 @@ import {
 } from "@/lib/ai/usage";
 import { auth } from "@/lib/auth/auth";
 import { defaults } from "@/lib/config/defaults";
+import { askAiDisabledResponse } from "@/features/chat/disabled";
+import { isAskAiEnabled } from "@/lib/config/features";
 import { isProtectedOrg } from "@/lib/config/protected-orgs";
 import { db } from "@/lib/db/client";
 import { rateLimit } from "@/lib/rate-limit/fixed-window";
@@ -48,6 +50,12 @@ export async function POST(
   req: Request,
   routeCtx: { params: Promise<{ orgSlug: string }> },
 ): Promise<Response> {
+  // Built-in Ask AI is off unless NEXT_PUBLIC_ENABLE_ASK_AI=true. Refuse before
+  // any auth/DB/model work so the endpoint cannot be called directly to spend tokens.
+  if (!isAskAiEnabled()) {
+    const { orgSlug } = await routeCtx.params;
+    return askAiDisabledResponse(orgSlug);
+  }
   // Route handlers gate explicitly (no notFound() here): 401 / 404 / 429.
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return Response.json({ error: "Unauthorized" }, { status: 401 });

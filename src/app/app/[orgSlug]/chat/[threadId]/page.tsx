@@ -1,10 +1,12 @@
 import type { UIMessage } from "ai";
 import { notFound } from "next/navigation";
+import { AskAiDisabled } from "@/features/chat/components/ask-ai-disabled";
 import { ChatPanel } from "@/features/chat/components/chat-panel";
 import { ThreadList } from "@/features/chat/components/thread-list";
 import { ThreadSwitcher } from "@/features/chat/components/thread-switcher";
 import { getThread, listMessages, listThreads } from "@/features/chat/queries";
 import { activeAiProvider } from "@/lib/ai/registry";
+import { isAskAiEnabled } from "@/lib/config/features";
 import { getAppContext } from "@/lib/tenancy";
 import { ErrorBoundary, PageHeader } from "@/shared/components";
 
@@ -15,6 +17,7 @@ export default async function ChatThreadPage({
 }) {
   const { orgSlug, threadId } = await params;
   const ctx = await getAppContext(orgSlug);
+  if (!isAskAiEnabled()) return <AskAiDisabled orgSlug={ctx.org.slug} />;
   const thread = await getThread(ctx, threadId).catch(() => null);
   if (!thread) notFound(); // cross-org thread = missing thread
 

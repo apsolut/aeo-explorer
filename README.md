@@ -80,6 +80,26 @@ It is a standard Next.js app. On Vercel, import the repository, set the environm
 
 AEO Explorer is free and open source: there are no paid plans, usage limits or license fees, and no payment code in this repository. If you would rather not run it yourself, [Seenlark](https://seenlark.com) is the managed option, available as a managed cloud or installed on-premise in your own environment.
 
+## Bring your own AI (MCP) and built-in Ask AI
+
+Every instance serves a read-only MCP server at `/api/mcp` (OAuth 2.1 with PKCE). In the app, **Tools → MCP** (`/app/<workspace>/mcp`) shows the endpoint, setup snippets for Claude Desktop, Cursor, Claude Code and generic clients, and the four tools it exposes: `list_workspaces`, `visibility_overview`, `brand_mentions`, `recent_citations`.
+
+The built-in **Ask AI** chat is off by default, so a hosted instance spends no tokens on chat. Set `NEXT_PUBLIC_ENABLE_ASK_AI=true` (build time) to turn it back on.
+
+## Public showcase limits (optional)
+
+Self-hosted installs are unlimited by default; only the built-in safety caps apply (20 MCP calls per minute per user, 25 questions per workspace, 3 runs per 10 minutes). On a public demo, set `SHOWCASE_LIMITS_ENABLED=true` to tighten them:
+
+| Variable | Default when enabled | What it limits |
+| --- | --- | --- |
+| `SHOWCASE_MCP_RPM` | 10 | MCP tool calls per user per minute |
+| `SHOWCASE_MCP_DAILY_LIMIT` | 200 | MCP tool calls per user per day |
+| `SHOWCASE_MAX_ANSWERS_PER_RESPONSE` | 10 | Rows returned per MCP tool call (a `limit` note is added when cut) |
+| `SHOWCASE_MAX_QUESTIONS_PER_ORG` | 10 | Questions a workspace can track |
+| `SHOWCASE_DAILY_CHECKS_LIMIT` | 20 | Question checks per workspace per day |
+
+Set any number to `0` to switch that one cap off. Workspaces in `DEMO_PROTECTED_ORG_IDS` skip the question and daily-check caps. Limits use the shared Upstash limiter, which is required in production.
+
 ## Legal pages: operator details
 
 The imprint, privacy policy and terms read the operator's details from optional environment

@@ -1,8 +1,11 @@
 import { Sparkles } from "lucide-react";
 import Link from "next/link";
 import { AeoGettingStarted, showcaseDemoLink } from "@/features/aeo/components/aeo-getting-started";
+import { LivePreviewBanner } from "@/features/aeo/components/live-preview-banner";
 import { DemoInviteToast } from "@/features/aeo/components/demo-invite-toast";
 import { BrandLeaderboard } from "@/features/aeo/components/dashboard/brand-leaderboard";
+import { CoverageReceiptCard } from "@/features/aeo/components/dashboard/coverage-receipt";
+import { getCoverageReceipt } from "@/features/aeo/coverage-receipt";
 import { EngineCoverage } from "@/features/aeo/components/dashboard/engine-coverage";
 import { QueryLeaderboard } from "@/features/aeo/components/dashboard/query-leaderboard";
 import { RangeTabs } from "@/features/aeo/components/dashboard/range-tabs";
@@ -26,6 +29,7 @@ import {
 import { domainOf } from "@/features/aeo/report-queries";
 import { engineName } from "@/features/aeo/lib/engine-names";
 import { HeadlineInsight } from "@/features/aeo/components/dashboard/headline-insight";
+import { isAskAiEnabled } from "@/lib/config/features";
 import { getAppContext } from "@/lib/tenancy";
 import {
   AttentionList,
@@ -122,12 +126,30 @@ export default async function DashboardPage({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <RangeTabs basePath={base} current={range.key} />
-        <Button asChild size="sm" variant="outline">
-          <Link href={`${base}/chat`}>
-            <Sparkles aria-hidden="true" className="size-4" />
-            Ask AI
-          </Link>
-        </Button>
+        {isAskAiEnabled() ? (
+          <Button asChild size="sm" variant="outline">
+            <Link href={`${base}/chat`}>
+              <Sparkles aria-hidden="true" className="size-4" />
+              Ask AI
+            </Link>
+          </Button>
+        ) : (
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            className="text-muted-foreground"
+            title="Built-in Ask AI is turned off here. Connect your own AI with MCP."
+          >
+            <Link href={`${base}/chat`}>
+              <Sparkles aria-hidden="true" className="size-4 opacity-60" />
+              <span className="opacity-70">Ask AI</span>
+              <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-semibold">
+                Use MCP
+              </span>
+            </Link>
+          </Button>
+        )}
       </div>
     </header>
   );
@@ -140,6 +162,7 @@ export default async function DashboardPage({
     return (
       <div className="flex w-full max-w-6xl flex-col gap-6">
         {header}
+        <LivePreviewBanner orgSlug={orgSlug} />
         <ErrorBoundary>
           <AeoGettingStarted
             ctx={ctx}
@@ -167,6 +190,7 @@ export default async function DashboardPage({
     return (
       <div className="flex w-full max-w-6xl flex-col gap-6">
         {header}
+        <LivePreviewBanner orgSlug={orgSlug} />
         {!quality.hasProviderKey ? <SampleDataBanner quality={quality} orgSlug={orgSlug} /> : null}
         <ErrorBoundary>
           <AeoGettingStarted
@@ -209,6 +233,7 @@ export default async function DashboardPage({
       getActionRecommendations(ctx),
       listRecentCitations(ctx, 5),
     ]);
+  const receipt = await getCoverageReceipt(ctx, range.days).catch(() => null);
 
   const hasWindowData = snapshot.runs.count > 0 || snapshot.citations.total > 0;
   const sampleChip = snapshot.simulatedInWindow > 0 ? <SampleDataChip /> : null;
@@ -228,6 +253,7 @@ export default async function DashboardPage({
   return (
     <div className="flex w-full max-w-6xl flex-col gap-8">
       {header}
+      <LivePreviewBanner orgSlug={orgSlug} />
 
       <SampleDataBanner quality={quality} orgSlug={orgSlug} />
 
@@ -456,6 +482,13 @@ export default async function DashboardPage({
           simulatedInWindow={snapshot.simulatedInWindow}
         />
       </ErrorBoundary>
+
+      {/* Honest scan receipt: what was checked, counted from stored rows, gaps stated */}
+      {receipt ? (
+        <ErrorBoundary>
+          <CoverageReceiptCard receipt={receipt} orgSlug={orgSlug} />
+        </ErrorBoundary>
+      ) : null}
 
       {/* This week's plan + the evidence behind the numbers */}
       <ErrorBoundary>

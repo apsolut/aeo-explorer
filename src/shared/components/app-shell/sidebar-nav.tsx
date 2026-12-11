@@ -5,6 +5,7 @@ import {
   BarChart3,
   Bell,
   Bot,
+  Cable,
   KeyRound,
   LayoutDashboard,
   Lightbulb,
@@ -22,6 +23,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { isAskAiEnabled } from "@/lib/config/features";
 import { LogoMark } from "@/shared/components/growth/logo";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -40,6 +42,8 @@ type NavItem = {
   exact?: boolean;
   /** Anchor for the welcome tour (features/tour). */
   tour?: string;
+  /** Rendered muted with a small badge (still a link to its explanation page). */
+  paused?: { badge: string; title: string };
 };
 
 /**
@@ -80,7 +84,21 @@ const GROUPS = (
       // "Notes" is the starter kit's example feature, not part of AEO Explorer.
       // The route still exists; it is just
       // not advertised in the product nav.
-      { href: `${base}/chat`, label: "Ask AI", icon: MessageSquare },
+      {
+        href: `${base}/chat`,
+        label: "Ask AI",
+        icon: MessageSquare,
+        // NEXT_PUBLIC_ENABLE_ASK_AI unset/false: visible but muted; the page explains MCP.
+        ...(isAskAiEnabled()
+          ? {}
+          : {
+              paused: {
+                badge: "Use MCP",
+                title: "Built-in Ask AI is turned off here. Connect your own AI with MCP.",
+              },
+            }),
+      },
+      { href: `${base}/mcp`, label: "MCP", icon: Cable },
       { href: `${base}/notifications`, label: "Notifications", icon: Bell },
     ],
   },
@@ -137,11 +155,15 @@ function NavList({
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 data-tour={item.tour ? `${idPrefix}${item.tour}` : undefined}
+                title={item.paused?.title}
+                data-paused={item.paused ? "true" : undefined}
                 className={cn(
                   "flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors focus-ring",
                   active
                     ? "bg-sidebar-accent font-bold text-sidebar-accent-foreground"
-                    : "font-medium text-sidebar-foreground/80 hover:bg-muted hover:text-sidebar-foreground",
+                    : item.paused
+                      ? "font-medium text-muted-foreground/80 hover:bg-muted hover:text-muted-foreground"
+                      : "font-medium text-sidebar-foreground/80 hover:bg-muted hover:text-sidebar-foreground",
                 )}
               >
                 <item.icon
@@ -149,10 +171,19 @@ function NavList({
                   className={cn(
                     "size-[18px] shrink-0",
                     active ? "text-primary" : "text-muted-foreground",
+                    item.paused && !active && "opacity-60",
                   )}
                   strokeWidth={2}
                 />
-                {item.label}
+                <span className={cn("min-w-0 flex-1", item.paused && !active && "opacity-70")}>
+                  {item.label}
+                </span>
+                {item.paused ? (
+                  <span className="shrink-0 rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+                    {item.paused.badge}
+                    <span className="sr-only"> (built-in Ask AI paused)</span>
+                  </span>
+                ) : null}
               </Link>
             );
           })}

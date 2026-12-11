@@ -3,6 +3,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CTASection } from "@/shared/components/marketing";
 import { Badge } from "@/shared/components/ui/badge";
+import {
+  GITHUB_LABEL,
+  GITHUB_URL,
+  LIVE_PREVIEW_HREF,
+  LIVE_PREVIEW_LABEL,
+} from "@/lib/config/links";
 import { Button } from "@/shared/components/ui/button";
 
 export const metadata: Metadata = {
@@ -14,7 +20,6 @@ export const metadata: Metadata = {
 
 /** Canonical Seenlark address (the domain used across Alek's Seenlark workspace). */
 const SEENLARK_URL = "https://seenlark.com";
-const GITHUB_URL = "https://github.com/apsolut/aeo-explorer";
 
 const FAQ = [
   {
@@ -88,8 +93,9 @@ export default function ManagedPage() {
           Run it yourself for free, or let Seenlark run it for you.
         </h1>
         <p className="text-lg leading-relaxed text-balance text-muted-foreground">
-          AEO Explorer is free and open source. Teams that want a turnkey setup can use Seenlark as
-          a managed cloud, or have it installed in their own environment.
+          AEO Explorer is free and open source. This site is its live showcase, with short, capped
+          checks so you can see how it works. Teams that want a turnkey setup can use Seenlark as a
+          managed cloud, or have it installed in their own environment.
         </p>
       </header>
 
@@ -118,14 +124,12 @@ export default function ManagedPage() {
           <PointList points={OSS_POINTS} />
           <div className="mt-auto flex flex-wrap gap-3">
             <Button asChild size="lg" className="rounded-full">
-              <Link href="/auth/sign-up">
-                Start free <ArrowRight aria-hidden="true" />
-              </Link>
+              <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
+                {GITHUB_LABEL} <ArrowRight aria-hidden="true" />
+              </a>
             </Button>
             <Button asChild size="lg" variant="outline" className="rounded-full">
-              <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
-                View on GitHub
-              </a>
+              <Link href={LIVE_PREVIEW_HREF}>{LIVE_PREVIEW_LABEL}</Link>
             </Button>
           </div>
         </section>
@@ -182,11 +186,11 @@ export default function ManagedPage() {
       </section>
 
       <CTASection
-        heading="Start free. See your first report today."
-        description="Create an account to explore the example workspace, or self-host the code from GitHub."
+        heading="See it working before you decide."
+        description="Open the live showcase to explore real, capped AI visibility checks, or self-host the full code from GitHub."
         primary={
           <Button asChild size="lg" className="h-12 rounded-full px-6">
-            <Link href="/auth/sign-up">Start free</Link>
+            <Link href={LIVE_PREVIEW_HREF}>Open live showcase</Link>
           </Button>
         }
         tertiary={

@@ -54,21 +54,36 @@ export function UserMenu({
           </span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuLabel>
-          <div className="flex flex-col">
-            <span>{name}</span>
-            <span className="text-xs font-normal text-muted-foreground">{email}</span>
+      <DropdownMenuContent
+        align="end"
+        className="w-auto min-w-[272px] max-w-[calc(100vw-1.5rem)] p-1.5"
+      >
+        <DropdownMenuLabel className="px-2.5 py-2">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-sm font-bold text-foreground">{name}</span>
+            {/* One row for normal emails; very long ones wrap at any character instead of clipping. */}
+            <span className="text-[13px] font-normal leading-snug break-all text-muted-foreground">
+              {email}
+            </span>
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {orgSlug && <DropdownMenuItem onSelect={goToAccount}>Account settings</DropdownMenuItem>}
         {orgSlug && (
-          <DropdownMenuItem onSelect={() => router.push(`/app/${orgSlug}?tour=1`)}>
+          <DropdownMenuItem className="px-2.5 py-2" onSelect={goToAccount}>
+            Account settings
+          </DropdownMenuItem>
+        )}
+        {orgSlug && (
+          <DropdownMenuItem
+            className="px-2.5 py-2"
+            onSelect={() => router.push(`/app/${orgSlug}?tour=1`)}
+          >
             Replay welcome tour
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={onSignOut}>Sign out</DropdownMenuItem>
+        <DropdownMenuItem className="px-2.5 py-2" onSelect={onSignOut}>
+          Sign out
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -16,7 +16,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <main className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-start py-4 lg:justify-center lg:py-6 [&_[data-slot=card]]:gap-6 [&_[data-slot=card]]:overflow-visible [&_[data-slot=card]]:border-0 [&_[data-slot=card]]:bg-transparent [&_[data-slot=card]]:py-0 [&_[data-slot=card]]:shadow-none [&_[data-slot=card]]:[--card-spacing:0px] [&_[data-slot=card-description]]:text-base [&_[data-slot=card-footer]]:border-0 [&_[data-slot=card-footer]]:bg-transparent [&_[data-slot=card-title]]:text-[32px] [&_[data-slot=card-title]]:leading-[1.15] [&_[data-slot=card-title]]:font-extrabold [&_[data-slot=card-title]]:tracking-[-0.025em] [&_input]:h-11 [&_input]:rounded-xl [&_input]:text-base [&_button[type=submit]]:min-h-11">
           {children}
         </main>
-        <p className="text-xs text-muted-foreground">Free plan available. No credit card needed.</p>
+        <p className="text-[13px] leading-relaxed text-muted-foreground">
+          Live showcase of the open-source AEO Explorer. Checks are kept short and capped here; the
+          full MIT code is free to self-host.
+        </p>
       </div>
       <div className="order-1 lg:order-2">
         <AuthArt />

@@ -156,7 +156,8 @@ function SignUpForm() {
       <CardHeader>
         <CardTitle>Create your AEO Explorer account</CardTitle>
         <CardDescription>
-          A workspace is created for you automatically. You can invite your team during onboarding.
+          Your login opens the live showcase: real AI visibility checks, kept short and capped. A
+          workspace is created for you automatically.
         </CardDescription>
       </CardHeader>
       <CardContent>

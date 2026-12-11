@@ -3,11 +3,14 @@ import { createMcpHandler } from "mcp-handler";
 import { withMcpAuth } from "better-auth/plugins";
 import { z } from "zod";
 
+import { mcpToolDescription } from "@/features/mcp/catalog";
 import { auth } from "@/lib/auth/auth";
 import { isMcpDisabled } from "@/lib/auth/oauth-resume";
+import { APP_VERSION } from "@/lib/config/version";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
-import { rateLimit } from "@/lib/rate-limit/fixed-window";
+import { checkMcpQuota } from "@/lib/showcase/enforce";
+import { capRows, getShowcaseLimits } from "@/lib/showcase/limits";
 import { resolveAppContext } from "@/lib/tenancy/context";
 import {
   getBrandMentions,
@@ -26,22 +29,25 @@ import {
  *  - rate-limited per user via the shared fixed-window limiter (Upstash in
  *    prod, fail-closed) so an agent loop hits 429s, not Turso
  *  - bounded outputs: summaries and LIMITed lists, never full exports
+ *  - public showcase (SHOWCASE_LIMITS_ENABLED=true): tighter per-minute and
+ *    per-day call caps plus a row cap per tool call, with a `limit` note in
+ *    the payload when rows were dropped (src/lib/showcase/limits.ts)
  */
 
 export const maxDuration = 55;
-
-const MCP_CALLS_PER_MINUTE = 20;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false } as const;
 
 class McpToolError extends Error {}
 
 async function throttle(userId: string): Promise<void> {
-  const allowed = await rateLimit(`mcp:${userId}`, {
-    limit: MCP_CALLS_PER_MINUTE,
-    windowMs: 60_000,
-  });
-  if (!allowed) throw new McpToolError("Rate limit exceeded — wait a minute and retry.");
+  const refused = await checkMcpQuota(userId);
+  if (refused) throw new McpToolError(refused);
+}
+
+/** Row cap per tool call (null = no showcase cap). */
+function maxRows(): number | null {
+  return getShowcaseLimits().maxAnswersPerResponse;
 }
 
 /** Uniform per-user throttle + tenancy resolution for org-scoped tools. */
@@ -92,8 +98,7 @@ const handler = withMcpAuth(auth, (req, session) => {
       server.registerTool(
         "list_workspaces",
         {
-          description:
-            "List the AEO Explorer workspaces the authenticated user belongs to. Use a workspace slug with the other tools.",
+          description: mcpToolDescription("list_workspaces"),
           annotations: READ_ONLY,
         },
         async () => {
@@ -113,7 +118,10 @@ const handler = withMcpAuth(auth, (req, session) => {
               )
               .where(and(eq(schema.member.userId, userId), isNull(schema.organization.deletedAt)))
               .limit(50);
-            return jsonContent(rows);
+            const capped = capRows(rows, maxRows());
+            return jsonContent(
+              capped.limit ? { workspaces: capped.rows, limit: capped.limit } : capped.rows,
+            );
           } catch (err) {
             return errorContent(err);
           }
@@ -123,8 +131,7 @@ const handler = withMcpAuth(auth, (req, session) => {
       server.registerTool(
         "visibility_overview",
         {
-          description:
-            "AI-visibility overview for one workspace: monitored query counts, per-brand share of AI answers, run recency. Read-only summary.",
+          description: mcpToolDescription("visibility_overview"),
           inputSchema: z.object({
             workspace: z.string().describe("Workspace slug (from list_workspaces)"),
           }),
@@ -137,7 +144,13 @@ const handler = withMcpAuth(auth, (req, session) => {
               getMonitorOverview(ctx),
               getVisibilityShare(ctx),
             ]);
-            return jsonContent({ workspace: ctx.org.slug, overview, visibilityShare: share });
+            const capped = capRows(share, maxRows());
+            return jsonContent({
+              workspace: ctx.org.slug,
+              overview,
+              visibilityShare: capped.rows,
+              ...(capped.limit ? { limit: capped.limit } : {}),
+            });
           } catch (err) {
             return errorContent(err);
           }
@@ -147,8 +160,7 @@ const handler = withMcpAuth(auth, (req, session) => {
       server.registerTool(
         "brand_mentions",
         {
-          description:
-            "Ranked brand/competitor mentions across AI answers in a workspace over the last N days (default 30). Read-only.",
+          description: mcpToolDescription("brand_mentions"),
           inputSchema: z.object({
             workspace: z.string().describe("Workspace slug (from list_workspaces)"),
             days: z.number().int().min(1).max(90).optional().describe("Window in days, default 30"),
@@ -159,7 +171,13 @@ const handler = withMcpAuth(auth, (req, session) => {
           try {
             const ctx = await orgContextFor(userId, workspace);
             const mentions = await getBrandMentions(ctx, days ?? 30);
-            return jsonContent({ workspace: ctx.org.slug, days: days ?? 30, mentions });
+            const capped = capRows(mentions, maxRows());
+            return jsonContent({
+              workspace: ctx.org.slug,
+              days: days ?? 30,
+              mentions: capped.rows,
+              ...(capped.limit ? { limit: capped.limit } : {}),
+            });
           } catch (err) {
             return errorContent(err);
           }
@@ -169,8 +187,7 @@ const handler = withMcpAuth(auth, (req, session) => {
       server.registerTool(
         "recent_citations",
         {
-          description:
-            "Most recent sources cited by AI models when answering this workspace's monitored queries. Read-only, capped at 20.",
+          description: mcpToolDescription("recent_citations"),
           inputSchema: z.object({
             workspace: z.string().describe("Workspace slug (from list_workspaces)"),
             limit: z.number().int().min(1).max(20).optional().describe("Max rows, default 10"),
@@ -181,7 +198,12 @@ const handler = withMcpAuth(auth, (req, session) => {
           try {
             const ctx = await orgContextFor(userId, workspace);
             const citations = await listRecentCitations(ctx, Math.min(limit ?? 10, 20));
-            return jsonContent({ workspace: ctx.org.slug, citations });
+            const capped = capRows(citations, maxRows());
+            return jsonContent({
+              workspace: ctx.org.slug,
+              citations: capped.rows,
+              ...(capped.limit ? { limit: capped.limit } : {}),
+            });
           } catch (err) {
             return errorContent(err);
           }
@@ -189,7 +211,7 @@ const handler = withMcpAuth(auth, (req, session) => {
       );
     },
     {
-      serverInfo: { name: "aeo-explorer", version: "1.0.0" },
+      serverInfo: { name: "aeo-explorer", version: APP_VERSION },
       instructions:
         "Read-only AEO Explorer tools. Start with list_workspaces, then pass a workspace slug to the other tools.",
     },

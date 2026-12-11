@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { DataQuality } from "@/features/aeo/queries";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/shared/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert";
 
 /**
  * Honest labeling for simulator output (aeoLlmResponses.simulated).
@@ -21,16 +21,18 @@ export function SampleDataBanner({ quality, orgSlug }: { quality: DataQuality; o
     return (
       <Alert data-testid="sample-data-banner">
         <FlaskConical strokeWidth={1.75} />
-        <AlertTitle>You&apos;re viewing sample data</AlertTitle>
+        <AlertTitle>Preview answers are simulated in this workspace</AlertTitle>
         <AlertDescription>
-          No AI account is connected yet, so these numbers are made up to show how the app works.
-          Connect an AI account to see what the engines really say about you.
+          No AI account is connected to this workspace yet, so these answers are simulated to show
+          how the app works. Connect an AI account to run real checks.
         </AlertDescription>
-        <AlertAction>
+        {/* Below the text (not the absolute AlertAction slot), so on phones the
+            button never squeezes the copy into a narrow column. */}
+        <div className="col-start-2 mt-2">
           <Button asChild size="sm" variant="outline">
             <Link href={`/app/${orgSlug}/settings/ai-models`}>Connect an AI account</Link>
           </Button>
-        </AlertAction>
+        </div>
       </Alert>
     );
   }
@@ -40,7 +42,7 @@ export function SampleDataBanner({ quality, orgSlug }: { quality: DataQuality; o
     return (
       <p className="text-xs text-muted-foreground" data-testid="sample-data-note">
         <FlaskConical className="mr-1 inline size-3 align-[-2px]" strokeWidth={1.75} />
-        {simulatedResponses} of {totalResponses} saved answers are sample data from before you
+        {simulatedResponses} of {totalResponses} saved answers are simulated, from before you
         connected an AI account. Charts include them until new checks replace them.
       </p>
     );
@@ -54,7 +56,7 @@ export function SampleDataChip() {
   return (
     <Badge variant="secondary" className="gap-1 text-xs font-normal" data-testid="sample-data-chip">
       <FlaskConical className="size-3" strokeWidth={1.75} />
-      Sample data
+      Simulated
     </Badge>
   );
 }

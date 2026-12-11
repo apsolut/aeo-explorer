@@ -101,7 +101,9 @@ export default async function OrgLayout({
     <div className="flex min-h-dvh w-full bg-background">
       <aside className="hidden w-64 shrink-0 border-r bg-sidebar md:block">
         <div className="sticky top-0 flex h-dvh flex-col overflow-y-auto">
-          <div className="flex h-16 items-center px-5">
+          {/* shrink-0: the nav can be taller than the viewport, and a flex child
+              without it collapsed to the logo's height (logo touched the top edge). */}
+          <div className="flex h-[72px] shrink-0 items-center border-b border-sidebar-border/60 px-5 pt-1">
             <Wordmark href={`/app/${ctx.org.slug}`} />
           </div>
           <SidebarNav
@@ -109,7 +111,7 @@ export default async function OrgLayout({
             canManageKeys={canManageKeys}
             isPlatformAdmin={isPlatformAdmin}
           />
-          <div className="mt-auto px-5 py-4 text-xs text-muted-foreground">
+          <div className="mt-auto shrink-0 px-5 py-4 text-xs text-muted-foreground">
             Version {packageJson.version} · made by{" "}
             <a
               href="https://github.com/apsolut"

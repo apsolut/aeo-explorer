@@ -1,4 +1,14 @@
-import { ArrowRight, BellRing, Check, Lightbulb, ListChecks, Quote, Users } from "lucide-react";
+import {
+  ArrowRight,
+  BellRing,
+  Check,
+  Code,
+  Lightbulb,
+  ListChecks,
+  Quote,
+  Radio,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { ChanceDots } from "@/shared/components/growth/chance-dots";
 import { Delta } from "@/shared/components/growth/delta";
@@ -6,6 +16,12 @@ import { GrowthPreview } from "@/shared/components/growth/growth-preview";
 import { IntentPill } from "@/shared/components/growth/intent-pill";
 import { MiniSparkline } from "@/shared/components/growth/mini-sparkline";
 import { PREVIEW } from "@/shared/components/growth/preview-data";
+import {
+  GITHUB_LABEL,
+  GITHUB_URL,
+  LIVE_PREVIEW_HREF,
+  LIVE_PREVIEW_LABEL,
+} from "@/lib/config/links";
 import { Button } from "@/shared/components/ui/button";
 
 const jsonLd = {
@@ -80,7 +96,7 @@ export default function LandingPage() {
           <div className="flex flex-col items-start gap-6">
             <span className="fg-rise inline-flex items-center gap-2 rounded-full bg-coral-soft px-3 py-1.5 text-xs font-bold text-foreground">
               <span className="size-2 rounded-full bg-coral" />
-              AI visibility for marketing teams
+              Live showcase · open source (MIT)
             </span>
             <h1
               className="fg-rise text-4xl font-extrabold leading-[1.07] tracking-[-0.035em] text-balance sm:text-5xl lg:text-6xl"
@@ -94,15 +110,16 @@ export default function LandingPage() {
             >
               Your buyers now ask ChatGPT, Perplexity and Gemini which tool to pick. AEO Explorer
               shows how often they mention you, which competitor they name instead, and the three
-              things to fix this week.
+              things to fix this week. This is a live showcase: explore it with real AI visibility
+              checks, then self-host the full code for free.
             </p>
             <div
               className="fg-rise flex flex-wrap gap-3"
               style={{ "--i": 3 } as React.CSSProperties}
             >
               <Button asChild size="lg" className="h-12 rounded-full px-6 text-base">
-                <Link href="/auth/sign-up">
-                  Start free <ArrowRight aria-hidden="true" />
+                <Link href={LIVE_PREVIEW_HREF}>
+                  {LIVE_PREVIEW_LABEL} <ArrowRight aria-hidden="true" />
                 </Link>
               </Button>
               <Button
@@ -111,11 +128,40 @@ export default function LandingPage() {
                 variant="outline"
                 className="h-12 rounded-full bg-card px-6 text-base"
               >
+                <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
+                  <Code aria-hidden="true" />
+                  {GITHUB_LABEL}
+                </a>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="ghost"
+                className="h-12 rounded-full px-5 text-base"
+              >
                 <Link href="/managed">Managed &amp; On-Premise</Link>
               </Button>
             </div>
+            <div
+              className="fg-rise flex max-w-xl items-start gap-3 rounded-2xl border bg-card/80 p-4 shadow-sm"
+              style={{ "--i": 4 } as React.CSSProperties}
+            >
+              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-violet-soft text-violet">
+                <Radio aria-hidden="true" className="size-4" />
+              </span>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                <span className="font-bold text-foreground">How the live showcase works:</span> it
+                runs real AI visibility checks, kept short and capped so nobody burns tokens. The
+                full MIT code is free to self-host without limits, and Seenlark offers Managed Cloud
+                or On-Premise.
+              </p>
+            </div>
             <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
-              {["5 AI engines", "Daily or weekly checks", "Free and open source"].map((t) => (
+              {[
+                "Real checks, 5 AI engines",
+                "Bring your own AI via MCP",
+                "Free to self-host (MIT)",
+              ].map((t) => (
                 <li key={t} className="inline-flex items-center gap-1.5">
                   <Check aria-hidden="true" className="size-4 text-good" />
                   {t}
@@ -260,21 +306,30 @@ export default function LandingPage() {
       <section className="mx-auto w-full max-w-[1200px] px-5 pb-20 sm:px-8 lg:pb-24">
         <div className="grid items-center gap-8 rounded-[24px] border bg-card p-7 shadow-md fg-headline sm:p-10 md:grid-cols-[1.4fr_1fr]">
           <div className="flex min-w-0 flex-col gap-3">
-            <p className="text-sm font-bold text-primary">Free and open source, or fully managed</p>
+            <p className="text-sm font-bold text-primary">Live showcase, open source, or managed</p>
             <h2 className="text-2xl font-extrabold tracking-tight text-balance sm:text-3xl">
               Run it yourself, or let Seenlark run it for you.
             </h2>
             <p className="text-base leading-relaxed text-muted-foreground">
-              AEO Explorer is MIT licensed: self-host it with your own AI accounts and no license
-              fee. Prefer a turnkey setup? Seenlark offers a managed cloud or an on-premise install
-              with onboarding and support.
+              This site is a live showcase with short, capped checks. AEO Explorer itself is MIT
+              licensed: self-host it with your own AI accounts, no limits and no license fee. Prefer
+              a turnkey setup? Seenlark offers a managed cloud or an on-premise install with
+              onboarding and support.
             </p>
           </div>
           <div className="flex flex-wrap gap-3 md:justify-end">
             <Button asChild size="lg" className="h-12 rounded-full px-6 text-base">
-              <Link href="/managed">
-                Managed &amp; On-Premise <ArrowRight aria-hidden="true" />
+              <Link href={LIVE_PREVIEW_HREF}>
+                Open live showcase <ArrowRight aria-hidden="true" />
               </Link>
+            </Button>
+            <Button
+              asChild
+              size="lg"
+              variant="outline"
+              className="h-12 rounded-full bg-card px-6 text-base"
+            >
+              <Link href="/managed">Managed &amp; On-Premise</Link>
             </Button>
           </div>
         </div>

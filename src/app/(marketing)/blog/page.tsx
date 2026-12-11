@@ -11,6 +11,20 @@ export const metadata: Metadata = {
 /** Minimal content collection: register posts here (newest first). */
 const POSTS = [
   {
+    slug: "what-an-ai-visibility-score-can-and-cannot-tell-you",
+    title: "What an AI visibility score can and cannot tell you",
+    description:
+      "A visibility score is a sample, not a ranking. Non-determinism, wording sensitivity and why many citations have no URL.",
+    date: "2026-12-11",
+  },
+  {
+    slug: "what-100-aeo-checks-actually-cost",
+    title: "What 100 AEO checks actually cost",
+    description:
+      "The formula, the stated token assumptions and worked examples at the rates in AEO Explorer's model registry.",
+    date: "2026-12-11",
+  },
+  {
     slug: "beta-launch",
     title: "AEO Explorer is in beta — your brand, as AI sees it",
     description:

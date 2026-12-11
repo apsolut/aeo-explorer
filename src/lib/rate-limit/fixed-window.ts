@@ -90,14 +90,22 @@ async function getUpstashLimiter(limit: number, windowMs: number) {
  */
 export async function rateLimit(
   key: string,
-  opts: { limit: number; windowMs: number },
+  opts: {
+    limit: number;
+    windowMs: number /** Units this call consumes (default 1). */;
+    cost?: number;
+  },
   now: number = Date.now(),
 ): Promise<boolean> {
+  const cost = Math.max(1, Math.floor(opts.cost ?? 1));
   // Durable path (when configured)
   const upstash = await getUpstashLimiter(opts.limit, opts.windowMs);
   if (upstash) {
     try {
-      const { success } = await upstash.limit(`apsolut:${key}`);
+      const { success } = await upstash.limit(
+        `apsolut:${key}`,
+        cost === 1 ? undefined : { rate: cost },
+      );
       return success;
     } catch (err) {
       if (process.env.NODE_ENV === "production") {
@@ -119,10 +127,11 @@ export async function rateLimit(
   }
   const window = windows.get(key);
   if (!window || now >= window.resetAt) {
-    windows.set(key, { count: 1, resetAt: now + opts.windowMs });
+    if (cost > opts.limit) return false;
+    windows.set(key, { count: cost, resetAt: now + opts.windowMs });
     return true;
   }
-  if (window.count >= opts.limit) return false;
-  window.count += 1;
+  if (window.count + cost > opts.limit) return false;
+  window.count += cost;
   return true;
 }

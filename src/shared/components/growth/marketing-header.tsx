@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { HeaderAuthButton } from "@/shared/components/app-shell/header-auth-button";
 import { ModeToggle } from "@/shared/components/theme/mode-toggle";
 import { Button } from "@/shared/components/ui/button";
+import { LIVE_PREVIEW_HREF, LIVE_PREVIEW_LABEL } from "@/lib/config/links";
 import { cn } from "@/shared/lib/utils";
 import { Wordmark } from "./logo";
 
@@ -45,7 +46,7 @@ export function MarketingHeader() {
             <HeaderAuthButton />
           </div>
           <Button asChild size="sm" className="hidden rounded-full px-4 md:inline-flex">
-            <Link href="/auth/sign-up">Start free</Link>
+            <Link href={LIVE_PREVIEW_HREF}>{LIVE_PREVIEW_LABEL}</Link>
           </Button>
           <Button
             variant="ghost"
@@ -83,7 +84,7 @@ export function MarketingHeader() {
           </Link>
         </nav>
         <Button asChild className="mt-3 h-11 w-full rounded-full">
-          <Link href="/auth/sign-up">Start free</Link>
+          <Link href={LIVE_PREVIEW_HREF}>{LIVE_PREVIEW_LABEL}</Link>
         </Button>
       </div>
     </header>
