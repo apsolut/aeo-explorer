@@ -14,7 +14,7 @@ import { pageSocial, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/config/site";
 import Link from "next/link";
 import { Delta } from "@/shared/components/growth/delta";
 import { EngineStrip } from "@/shared/components/growth/engine-strip";
-import { InteractiveGrowthPreview } from "@/shared/components/growth/interactive-growth-preview";
+import { HeroQuestionCheck } from "@/shared/components/growth/hero-question-check";
 import { InteractiveQuestionsPreview } from "@/shared/components/growth/interactive-questions-preview";
 import { Reveal } from "@/shared/components/growth/reveal";
 import {
@@ -95,104 +95,95 @@ export default function LandingPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      {/* Hero */}
+      {/* Hero: "Live Question Bar" (one buyer question fans out to five engines) */}
       <section className="relative overflow-hidden">
         <div
           aria-hidden="true"
           className="fg-hero-glow pointer-events-none absolute inset-x-0 -top-40 h-[560px] bg-[radial-gradient(50%_60%_at_20%_30%,color-mix(in_oklch,var(--coral)_18%,transparent),transparent_70%),radial-gradient(40%_50%_at_85%_20%,color-mix(in_oklch,var(--violet)_16%,transparent),transparent_70%)]"
         />
-        <div className="relative mx-auto grid w-full max-w-[1200px] items-center gap-12 px-5 pt-14 pb-16 sm:px-8 lg:grid-cols-[1fr_1.05fr] lg:pt-20 lg:pb-24">
-          <div className="flex flex-col items-start gap-6">
-            <span className="fg-rise inline-flex items-center gap-2 rounded-full bg-coral-soft px-3 py-1.5 text-xs font-bold text-foreground">
-              <span className="relative flex size-2">
-                <span
+        <div className="relative mx-auto flex w-full max-w-[1200px] flex-col items-center px-5 pt-10 pb-8 text-center sm:px-8 lg:pt-12 lg:pb-10">
+          <h1
+            className="fg-rise max-w-[900px] text-4xl font-extrabold leading-[1.06] tracking-[-0.035em] text-balance sm:text-5xl lg:text-[56px]"
+            style={{ "--i": 0 } as React.CSSProperties}
+          >
+            Get recommended by AI,
+            <br className="hidden sm:block" /> not just found by search.
+          </h1>
+          <p
+            className="fg-rise mt-4 max-w-[640px] text-base leading-relaxed text-balance text-muted-foreground sm:text-lg"
+            style={{ "--i": 1 } as React.CSSProperties}
+          >
+            See which AI engines recommend your brand, which rival they name instead, and the three
+            fixes to make first.
+          </p>
+          <div
+            className="fg-rise mt-6 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row"
+            style={{ "--i": 2 } as React.CSSProperties}
+          >
+            <Button
+              asChild
+              size="lg"
+              className="group h-12 rounded-full px-6 text-base transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-10px_color-mix(in_oklch,var(--coral)_70%,transparent)] motion-reduce:hover:translate-y-0"
+            >
+              <Link href={LIVE_PREVIEW_HREF}>
+                {LIVE_PREVIEW_LABEL}{" "}
+                <ArrowRight
                   aria-hidden="true"
-                  className="fg-live-ping absolute inline-flex size-full rounded-full bg-coral"
+                  className="transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none"
                 />
-                <span className="relative inline-flex size-2 rounded-full bg-coral" />
-              </span>
-              Live showcase · open source (MIT)
+              </Link>
+            </Button>
+            <Button
+              asChild
+              size="lg"
+              variant="outline"
+              className="h-12 rounded-full bg-card px-6 text-base"
+            >
+              <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
+                <Code aria-hidden="true" />
+                {GITHUB_LABEL}
+              </a>
+            </Button>
+          </div>
+          <HeroQuestionCheck className="fg-rise mt-7 lg:mt-8" />
+        </div>
+      </section>
+
+      {/* Showcase note: the explanation, trust points and Managed link moved out of the hero. */}
+      <section className="relative mx-auto w-full max-w-[1200px] px-5 pb-10 sm:px-8">
+        <div className="mx-auto grid max-w-[1040px] items-center gap-5 rounded-2xl border bg-card/80 p-5 shadow-sm md:grid-cols-[1.35fr_1fr] md:gap-8">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-violet-soft text-violet">
+              <Radio aria-hidden="true" className="size-4" />
             </span>
-            <h1
-              className="fg-rise text-4xl font-extrabold leading-[1.07] tracking-[-0.035em] text-balance sm:text-5xl lg:text-6xl"
-              style={{ "--i": 1 } as React.CSSProperties}
-            >
-              Get recommended by AI, not just found by search.
-            </h1>
-            <p
-              className="fg-rise max-w-xl text-lg leading-relaxed text-muted-foreground"
-              style={{ "--i": 2 } as React.CSSProperties}
-            >
-              Your buyers now ask ChatGPT, Perplexity and Gemini which tool to pick. AEO Explorer
-              shows how often they mention you, which competitor they name instead, and the three
-              things to fix this week. This is a live showcase: explore it with real AI visibility
-              checks, then self-host the full code for free.
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              <span className="font-bold text-foreground">How the live showcase works:</span> it
+              runs real AI visibility checks, kept short and capped so nobody burns tokens. The full
+              MIT code is free to self-host without limits, and Seenlark offers Managed Cloud or
+              On-Premise.
             </p>
-            <div
-              className="fg-rise flex flex-wrap gap-3"
-              style={{ "--i": 3 } as React.CSSProperties}
-            >
-              <Button
-                asChild
-                size="lg"
-                className="group h-12 rounded-full px-6 text-base transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-10px_color-mix(in_oklch,var(--coral)_70%,transparent)] motion-reduce:hover:translate-y-0"
-              >
-                <Link href={LIVE_PREVIEW_HREF}>
-                  {LIVE_PREVIEW_LABEL}{" "}
-                  <ArrowRight
-                    aria-hidden="true"
-                    className="transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none"
-                  />
-                </Link>
-              </Button>
-              <Button
-                asChild
-                size="lg"
-                variant="outline"
-                className="h-12 rounded-full bg-card px-6 text-base"
-              >
-                <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
-                  <Code aria-hidden="true" />
-                  {GITHUB_LABEL}
-                </a>
-              </Button>
-              <Button
-                asChild
-                size="lg"
-                variant="ghost"
-                className="h-12 rounded-full px-5 text-base"
-              >
-                <Link href="/managed">Managed &amp; On-Premise</Link>
-              </Button>
-            </div>
-            <div
-              className="fg-rise flex max-w-xl items-start gap-3 rounded-2xl border bg-card/80 p-4 shadow-sm"
-              style={{ "--i": 4 } as React.CSSProperties}
-            >
-              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-violet-soft text-violet">
-                <Radio aria-hidden="true" className="size-4" />
-              </span>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                <span className="font-bold text-foreground">How the live showcase works:</span> it
-                runs real AI visibility checks, kept short and capped so nobody burns tokens. The
-                full MIT code is free to self-host without limits, and Seenlark offers Managed Cloud
-                or On-Premise.
-              </p>
-            </div>
-            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
+          </div>
+          <div className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-2 text-sm text-muted-foreground">
               {[
                 "Bring your own API keys (5 AI engines)",
                 "Connect Claude, Codex & Cursor via MCP",
                 "Free to self-host (MIT)",
               ].map((t) => (
-                <li key={t} className="inline-flex items-center gap-1.5">
-                  <Check aria-hidden="true" className="size-4 text-good" />
+                <li key={t} className="inline-flex items-center gap-2">
+                  <Check aria-hidden="true" className="size-4 shrink-0 text-good" />
                   {t}
                 </li>
               ))}
             </ul>
+            <Link
+              href="/managed"
+              className="inline-flex items-center gap-1.5 text-sm font-bold text-primary underline-offset-4 hover:underline"
+            >
+              Managed &amp; On-Premise
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
           </div>
-          <InteractiveGrowthPreview className="fg-rise" />
         </div>
       </section>
 
