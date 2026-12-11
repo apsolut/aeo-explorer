@@ -181,8 +181,8 @@ export default function LandingPage() {
             </div>
             <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
               {[
-                "Real checks, 5 AI engines",
-                "Bring your own AI via MCP",
+                "Bring your own API keys (5 AI engines)",
+                "Connect Claude, Codex & Cursor via MCP",
                 "Free to self-host (MIT)",
               ].map((t) => (
                 <li key={t} className="inline-flex items-center gap-1.5">

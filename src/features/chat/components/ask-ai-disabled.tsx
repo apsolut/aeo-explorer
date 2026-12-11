@@ -31,8 +31,8 @@ export function AskAiDisabled({ orgSlug }: { orgSlug: string }) {
           </h1>
           <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">
             Built-in Ask AI is disabled on this instance. Connect the AI you already use, like
-            Claude, Cursor or ChatGPT, through MCP. It can then read your questions, competitors and
-            sources and answer in your own chat window.
+            Claude, Codex, Cursor or ChatGPT, through MCP. It can then read your questions,
+            competitors and sources and answer in your own chat window.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">

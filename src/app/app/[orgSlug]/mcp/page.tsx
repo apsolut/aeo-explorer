@@ -107,9 +107,9 @@ export default async function McpPage({ params }: { params: Promise<{ orgSlug: s
           Use the AI you already love. Just connect it.
         </h1>
         <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">
-          Claude, Cursor, ChatGPT or any other MCP client can read your AEO Explorer data and answer
-          questions like “Which competitor shows up most in AI answers this month?”. It signs in as
-          you, sees only your workspaces, and can never change anything, start checks or spend
+          Claude, Codex, Cursor, ChatGPT or any other MCP client can read your AEO Explorer data and
+          answer questions like “Which competitor shows up most in AI answers this month?”. It signs
+          in as you, sees only your workspaces, and can never change anything, start checks or spend
           budget.
         </p>
       </section>
