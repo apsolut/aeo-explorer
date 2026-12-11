@@ -3,7 +3,10 @@ export { getHandler } from "./handlers";
 export { type EnqueueOptions, type EnqueueResult, enqueue } from "./queue";
 export {
   disabledJobTypes,
+  type JobStatusFilter,
   jobStatusCounts,
+  listRecentDeadJobs,
+  listRecentJobs,
   type RunnerStats,
   requeueDeadJobs,
   runPendingJobs,

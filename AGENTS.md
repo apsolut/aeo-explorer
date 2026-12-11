@@ -49,7 +49,7 @@ Before opening a PR, run lint, typecheck, vitest and the webpack build. CI runs 
 ```
 src/app/(marketing)/        Public pages: landing, why-aeo, managed, blog, docs, legal (+ layout with footer)
 src/app/app/[orgSlug]/      Signed-in workspace dashboard (overview, monitor, visibility, settings, mcp, ...)
-src/app/admin/              Platform admin
+src/app/admin/              Unified Platform dashboard (?tab=overview|directory|jobs); /admin/directory and /admin/jobs redirect
 src/app/api/[transport]/    MCP server endpoint
 src/app/api/orgs/[orgSlug]/ Org APIs incl. CSV export (datasets: brands, sources, mentions, answers)
 src/app/api/jobs/worker/    Scheduled scan worker (Vercel cron, hourly)

@@ -332,7 +332,7 @@ Each entry: anatomy, measurements, states, responsive rules, and when to use it.
 
 - Groups with 13px/700 muted group labels: **Insights** (Overview, Questions, Competitors, Sources,
   Next steps, Trends, AI engines, Activity), **Tools** (Ask AI, Notifications), **Settings**
-  (Workspace, Team, Change log, Connected apps, AI accounts), **Platform** (admins only).
+  (Workspace, Team, Change log, Connected apps, AI accounts), **Platform** (admins only; one entry opening the unified Platform dashboard at `/admin` with Overview, Directory and Background jobs views).
 - Item: 40px min height, `rounded-xl` (18px), 12px side padding, 12px icon gap, 16px lucide icon at 1.75
   stroke, 14px/500 label at 80% foreground. Hover `--muted`. Current: `--sidebar-accent` (coral-soft) fill,
   700 weight, `aria-current="page"`.

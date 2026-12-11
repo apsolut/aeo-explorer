@@ -27,6 +27,7 @@ export function isAdminEmail(email: string): boolean {
 export interface AdminActor {
   userId: string;
   email: string;
+  name: string;
 }
 
 /**
@@ -38,5 +39,5 @@ export async function getAdminActor(): Promise<AdminActor | null> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user.emailVerified) return null;
   if (!isAdminEmail(session.user.email)) return null;
-  return { userId: session.user.id, email: session.user.email };
+  return { userId: session.user.id, email: session.user.email, name: session.user.name };
 }

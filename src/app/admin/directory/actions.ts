@@ -54,7 +54,7 @@ export async function adminDeleteWorkspace(orgId: string): Promise<ActionResult>
     console.info(
       `[admin] workspace hard-delete org=${org.slug} by=${actor.email} outcome=${outcome.outcome}`,
     );
-    revalidatePath("/admin/directory");
+    revalidatePath("/admin");
     return { ok: true, detail: `Workspace "${org.slug}" deleted.` };
   } catch (err) {
     console.error("[admin] workspace delete failed", err);
@@ -120,7 +120,7 @@ export async function adminDeleteUser(userId: string): Promise<ActionResult> {
     console.info(
       `[admin] user purged target=${target.email} by=${actor.email} husk=${result.wasScrubbed} deletedOrgs=${result.deletedOrgSlugs.length} removedMemberships=${result.removedMemberships}`,
     );
-    revalidatePath("/admin/directory");
+    revalidatePath("/admin");
     const orgsNote =
       result.deletedOrgSlugs.length > 0
         ? ` ${result.deletedOrgSlugs.length} sole-owned workspace${result.deletedOrgSlugs.length === 1 ? "" : "s"} deleted with it.`

@@ -283,3 +283,33 @@ export async function listRecentDeadJobs(limit = 20, database: Db = defaultDb) {
     .orderBy(desc(schema.jobs.updatedAt))
     .limit(limit);
 }
+
+/** Job statuses the platform dashboard can filter by. */
+export type JobStatusFilter = "pending" | "running" | "done" | "failed" | "dead";
+
+/**
+ * Most recently touched jobs for the platform dashboard, optionally filtered by
+ * status. Payloads are deliberately NOT selected (may contain tenant data).
+ */
+export async function listRecentJobs(
+  opts: { limit?: number; status?: JobStatusFilter } = {},
+  database: Db = defaultDb,
+) {
+  const limit = Math.min(Math.max(opts.limit ?? 25, 1), 200);
+  return database
+    .select({
+      id: schema.jobs.id,
+      type: schema.jobs.type,
+      orgId: schema.jobs.orgId,
+      status: schema.jobs.status,
+      attempts: schema.jobs.attempts,
+      maxAttempts: schema.jobs.maxAttempts,
+      runAt: schema.jobs.runAt,
+      lastError: schema.jobs.lastError,
+      updatedAt: schema.jobs.updatedAt,
+    })
+    .from(schema.jobs)
+    .where(opts.status ? eq(schema.jobs.status, opts.status) : undefined)
+    .orderBy(desc(schema.jobs.updatedAt))
+    .limit(limit);
+}

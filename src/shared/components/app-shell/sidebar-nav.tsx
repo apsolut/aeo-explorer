@@ -120,11 +120,8 @@ const GROUPS = (
   ...(isPlatformAdmin
     ? [
         {
-          label: "Platform",
-          items: [
-            { href: "/admin/directory", label: "Admin", icon: ShieldCheck },
-            { href: "/admin/jobs", label: "Background jobs", icon: Activity },
-          ],
+          label: "Admin",
+          items: [{ href: "/admin", label: "Platform", icon: ShieldCheck }],
         },
       ]
     : []),
