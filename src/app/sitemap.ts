@@ -6,6 +6,7 @@ import { APP_URL } from "@/lib/config/env";
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${APP_URL}/`, changeFrequency: "weekly", priority: 1 },
+    { url: `${APP_URL}/why-aeo`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${APP_URL}/managed`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${APP_URL}/blog`, changeFrequency: "weekly", priority: 0.6 },
     {

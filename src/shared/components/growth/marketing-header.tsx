@@ -12,8 +12,9 @@ import { Wordmark } from "./logo";
 
 /** Header nav: full-page links only, never #anchors (DESIGN-SYSTEM.md §5.2). */
 export const MARKETING_NAV = [
-  { href: "/managed", label: "Managed" },
+  { href: "/why-aeo", label: "Why AEO" },
   { href: "/docs", label: "How it works" },
+  { href: "/managed", label: "Managed" },
   { href: "/blog", label: "Blog" },
 ] as const;
 

@@ -13,6 +13,7 @@ const FOOTER_COLUMNS = [
   {
     heading: "Product",
     links: [
+      { href: "/why-aeo", label: "Why AEO" },
       { href: "/managed", label: "Managed & On-Premise" },
       { href: "/docs", label: "How it works" },
       { href: "/blog", label: "Blog" },

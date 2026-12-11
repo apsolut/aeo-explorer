@@ -103,25 +103,36 @@ export function QueryEditDialog({
             />
           </label>
           {canSchedule ? (
-            <label className="block text-xs font-medium">
-              Scan schedule
-              <select
-                value={cadence}
-                onChange={(e) => setCadence(e.target.value as AeoCadence)}
-                className="mt-1 block h-9 w-full rounded-md border bg-background px-2 text-sm"
-                data-testid="query-edit-cadence"
+            <>
+              <label className="block text-xs font-medium">
+                Scan schedule
+                <select
+                  value={cadence}
+                  onChange={(e) => setCadence(e.target.value as AeoCadence)}
+                  className="mt-1 block h-9 w-full rounded-md border bg-background px-2 text-sm"
+                  data-testid="query-edit-cadence"
+                >
+                  {AEO_CADENCES.map((c) => (
+                    <option key={c} value={c}>
+                      {CADENCE_LABELS[c]}
+                    </option>
+                  ))}
+                </select>
+                <span className="mt-1 block font-normal text-xs text-muted-foreground">
+                  Scheduled scans run unattended and spend on your configured keys. Manual runs only
+                  when someone presses Run.
+                </span>
+              </label>
+              <p
+                className="rounded-md border border-violet/25 bg-violet-soft/60 px-2.5 py-2 text-[13px] leading-relaxed text-foreground"
+                data-testid="query-edit-cadence-tip"
               >
-                {AEO_CADENCES.map((c) => (
-                  <option key={c} value={c}>
-                    {CADENCE_LABELS[c]}
-                  </option>
-                ))}
-              </select>
-              <span className="mt-1 block font-normal text-xs text-muted-foreground">
-                Scheduled scans run unattended and spend on your configured keys. Manual runs only
-                when someone presses Run.
-              </span>
-            </label>
+                <strong className="font-semibold">Tip:</strong> No need to track every day: minimum
+                every 3 days, weekly is best. AI answers fluctuate from run to run, so daily runs
+                spend tokens on noise, while weekly trends give a cleaner signal at a fraction of
+                the cost.
+              </p>
+            </>
           ) : null}
         </div>
         <DialogFooter>
