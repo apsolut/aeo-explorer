@@ -38,10 +38,12 @@ export function ChanceDots({
         {[1, 2, 3, 4, 5].map((i) => (
           <span
             key={i}
+            data-on={i <= level ? "true" : undefined}
             className={cn(
-              "size-2 rounded-full",
+              "fg-chance-dot size-2 rounded-full",
               i <= level ? "bg-violet" : "bg-violet/15 ring-1 ring-inset ring-violet/25",
             )}
+            style={{ "--dot-i": i - 1 } as React.CSSProperties}
           />
         ))}
       </span>

@@ -12,12 +12,11 @@ import {
 import type { Metadata } from "next";
 import { pageSocial, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/config/site";
 import Link from "next/link";
-import { ChanceDots } from "@/shared/components/growth/chance-dots";
 import { Delta } from "@/shared/components/growth/delta";
-import { GrowthPreview } from "@/shared/components/growth/growth-preview";
-import { IntentPill } from "@/shared/components/growth/intent-pill";
-import { MiniSparkline } from "@/shared/components/growth/mini-sparkline";
-import { PREVIEW } from "@/shared/components/growth/preview-data";
+import { EngineStrip } from "@/shared/components/growth/engine-strip";
+import { InteractiveGrowthPreview } from "@/shared/components/growth/interactive-growth-preview";
+import { InteractiveQuestionsPreview } from "@/shared/components/growth/interactive-questions-preview";
+import { Reveal } from "@/shared/components/growth/reveal";
 import {
   GITHUB_LABEL,
   GITHUB_URL,
@@ -45,8 +44,6 @@ const jsonLd = {
   description:
     "See how often ChatGPT, Perplexity, Gemini, Claude and Grok recommend your brand, which competitors they pick instead, and what to fix next.",
 };
-
-const ENGINES = ["ChatGPT", "Perplexity", "Gemini", "Claude", "Grok"];
 
 const OUTCOMES = [
   {
@@ -102,12 +99,18 @@ export default function LandingPage() {
       <section className="relative overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -top-40 h-[560px] bg-[radial-gradient(50%_60%_at_20%_30%,color-mix(in_oklch,var(--coral)_18%,transparent),transparent_70%),radial-gradient(40%_50%_at_85%_20%,color-mix(in_oklch,var(--violet)_16%,transparent),transparent_70%)]"
+          className="fg-hero-glow pointer-events-none absolute inset-x-0 -top-40 h-[560px] bg-[radial-gradient(50%_60%_at_20%_30%,color-mix(in_oklch,var(--coral)_18%,transparent),transparent_70%),radial-gradient(40%_50%_at_85%_20%,color-mix(in_oklch,var(--violet)_16%,transparent),transparent_70%)]"
         />
         <div className="relative mx-auto grid w-full max-w-[1200px] items-center gap-12 px-5 pt-14 pb-16 sm:px-8 lg:grid-cols-[1fr_1.05fr] lg:pt-20 lg:pb-24">
           <div className="flex flex-col items-start gap-6">
             <span className="fg-rise inline-flex items-center gap-2 rounded-full bg-coral-soft px-3 py-1.5 text-xs font-bold text-foreground">
-              <span className="size-2 rounded-full bg-coral" />
+              <span className="relative flex size-2">
+                <span
+                  aria-hidden="true"
+                  className="fg-live-ping absolute inline-flex size-full rounded-full bg-coral"
+                />
+                <span className="relative inline-flex size-2 rounded-full bg-coral" />
+              </span>
               Live showcase · open source (MIT)
             </span>
             <h1
@@ -129,9 +132,17 @@ export default function LandingPage() {
               className="fg-rise flex flex-wrap gap-3"
               style={{ "--i": 3 } as React.CSSProperties}
             >
-              <Button asChild size="lg" className="h-12 rounded-full px-6 text-base">
+              <Button
+                asChild
+                size="lg"
+                className="group h-12 rounded-full px-6 text-base transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-10px_color-mix(in_oklch,var(--coral)_70%,transparent)] motion-reduce:hover:translate-y-0"
+              >
                 <Link href={LIVE_PREVIEW_HREF}>
-                  {LIVE_PREVIEW_LABEL} <ArrowRight aria-hidden="true" />
+                  {LIVE_PREVIEW_LABEL}{" "}
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none"
+                  />
                 </Link>
               </Button>
               <Button
@@ -181,22 +192,13 @@ export default function LandingPage() {
               ))}
             </ul>
           </div>
-          <GrowthPreview className="fg-rise" />
+          <InteractiveGrowthPreview className="fg-rise" />
         </div>
       </section>
 
       {/* Engines strip */}
       <section className="border-y bg-card">
-        <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-center gap-x-8 gap-y-3 px-5 py-6 sm:px-8">
-          <span className="text-sm font-semibold text-muted-foreground">
-            We ask the engines your buyers use:
-          </span>
-          {ENGINES.map((e) => (
-            <span key={e} className="text-base font-bold tracking-tight">
-              {e}
-            </span>
-          ))}
-        </div>
+        <EngineStrip />
       </section>
 
       {/* Outcomes */}
@@ -212,14 +214,18 @@ export default function LandingPage() {
           </p>
         </div>
         <div className="mt-12 grid gap-5 sm:grid-cols-2">
-          {OUTCOMES.map(({ icon: Icon, title, body }) => (
-            <div key={title} className="rounded-[18px] border bg-card p-6 shadow-sm sm:p-7">
-              <span className="flex size-11 items-center justify-center rounded-xl bg-coral-soft text-primary">
+          {OUTCOMES.map(({ icon: Icon, title, body }, i) => (
+            <Reveal
+              key={title}
+              index={i}
+              className="group rounded-[18px] border bg-card p-6 shadow-sm transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-coral/40 hover:shadow-md sm:p-7 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+            >
+              <span className="flex size-11 items-center justify-center rounded-xl bg-coral-soft text-primary transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none">
                 <Icon aria-hidden="true" className="size-5" />
               </span>
               <h3 className="mt-5 text-xl font-bold tracking-tight">{title}</h3>
               <p className="mt-2 text-base leading-relaxed text-muted-foreground">{body}</p>
-            </div>
+            </Reveal>
           ))}
         </div>
       </section>
@@ -243,44 +249,7 @@ export default function LandingPage() {
               </p>
             </div>
           </div>
-          <div
-            aria-hidden="true"
-            className="overflow-hidden rounded-[18px] border bg-background shadow-md"
-          >
-            <div className="grid grid-cols-[1fr_auto] gap-4 border-b bg-card px-5 py-3 text-xs font-bold text-muted-foreground sm:grid-cols-[1fr_7rem_7rem]">
-              <span>Question buyers ask</span>
-              <span className="hidden sm:block">Mentioned in</span>
-              <span>Chance to win</span>
-            </div>
-            {[
-              ...PREVIEW.questions,
-              {
-                q: "Which dashboard tool has the best AI features?",
-                level: 5 as const,
-                intent: "Research" as const,
-              },
-            ].map((row, i) => (
-              <div
-                key={row.q}
-                className="grid grid-cols-[1fr_auto] items-center gap-4 border-b px-5 py-4 last:border-b-0 sm:grid-cols-[1fr_7rem_7rem]"
-              >
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <span className="text-sm font-semibold leading-snug">{row.q}</span>
-                  <IntentPill intent={row.intent} className="self-start" />
-                </div>
-                <span className="hidden items-center gap-2 sm:flex">
-                  <span className="text-sm font-bold tabular-nums">{[68, 44, 22, 86][i]}%</span>
-                  <MiniSparkline
-                    values={[3, 4, 3, 5, 6, 5, 7].map((v) => v + i)}
-                    width={44}
-                    height={20}
-                    className="text-coral"
-                  />
-                </span>
-                <ChanceDots level={row.level} showLabel={false} />
-              </div>
-            ))}
-          </div>
+          <InteractiveQuestionsPreview />
         </div>
       </section>
 
@@ -291,14 +260,19 @@ export default function LandingPage() {
           Set up in ten minutes. Useful by next week.
         </h2>
         <ol className="mt-12 grid gap-5 md:grid-cols-3">
-          {STEPS.map((s) => (
-            <li key={s.n} className="rounded-[18px] border bg-card p-6 shadow-sm">
-              <span className="flex size-10 items-center justify-center rounded-full bg-violet text-base font-extrabold text-white">
+          {STEPS.map((s, i) => (
+            <Reveal
+              as="li"
+              key={s.n}
+              index={i}
+              className="group rounded-[18px] border bg-card p-6 shadow-sm transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-violet/40 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+            >
+              <span className="flex size-10 items-center justify-center rounded-full bg-violet text-base font-extrabold text-white transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none">
                 {s.n}
               </span>
               <h3 className="mt-5 text-lg font-bold">{s.title}</h3>
               <p className="mt-2 text-base leading-relaxed text-muted-foreground">{s.body}</p>
-            </li>
+            </Reveal>
           ))}
         </ol>
         <div className="mt-10 flex flex-wrap items-center gap-4 rounded-[18px] border bg-card p-6 shadow-sm">
@@ -330,9 +304,17 @@ export default function LandingPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-3 md:justify-end">
-            <Button asChild size="lg" className="h-12 rounded-full px-6 text-base">
+            <Button
+              asChild
+              size="lg"
+              className="group h-12 rounded-full px-6 text-base transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-10px_color-mix(in_oklch,var(--coral)_70%,transparent)] motion-reduce:hover:translate-y-0"
+            >
               <Link href={LIVE_PREVIEW_HREF}>
-                Open live showcase <ArrowRight aria-hidden="true" />
+                Open live showcase{" "}
+                <ArrowRight
+                  aria-hidden="true"
+                  className="transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none"
+                />
               </Link>
             </Button>
             <Button

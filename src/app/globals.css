@@ -571,3 +571,216 @@ label {
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Landing motion (hero glow, live ping, engine strip, reveals, preview sweep).
+   Everything below is disabled or made static under prefers-reduced-motion.
+--------------------------------------------------------------------------- */
+
+/* Slow ambient drift of the hero coral/violet glow. Transform only: no layout shift. */
+@keyframes fg-hero-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2.5%, 3%, 0) scale(1.06);
+  }
+}
+.fg-hero-glow {
+  animation: fg-hero-drift 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Live ping ring on the "Live showcase" dot. */
+@keyframes fg-live-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  80%,
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+.fg-live-ping {
+  animation: fg-live-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Engines strip: four identical groups, shift by one group (25%) so the loop is seamless.
+   Moving from -25% to 0 makes the chips drift left to right. */
+@keyframes fg-engine-drift {
+  from {
+    transform: translateX(-25%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.fg-engine-marquee {
+  -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+}
+.fg-engine-track {
+  animation: fg-engine-drift 32s linear infinite;
+}
+.fg-engine-marquee:hover .fg-engine-track,
+.fg-engine-marquee:focus-within .fg-engine-track {
+  animation-play-state: paused;
+}
+@keyframes fg-engine-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+.fg-engine-dot {
+  animation: fg-engine-pulse 2.4s ease-in-out infinite;
+  animation-delay: calc(var(--dot-i, 0) * 0.3s);
+}
+
+/* Scroll reveals. Default (idle / no JS) is fully visible. */
+.fg-reveal {
+  transition:
+    opacity 520ms var(--ease-out-soft),
+    transform 520ms var(--ease-out-soft);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.fg-reveal[data-reveal="pending"] {
+  opacity: 0;
+  transform: translateY(12px);
+}
+.fg-reveal[data-reveal="shown"] {
+  opacity: 1;
+  transform: none;
+}
+
+/* Chance-to-win dots light up one by one when their row is revealed. */
+@keyframes fg-dot-lit {
+  from {
+    transform: scale(0.3);
+    opacity: 0.2;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.fg-reveal[data-reveal="shown"] .fg-chance-dot[data-on="true"] {
+  animation: fg-dot-lit 320ms var(--ease-out-soft) both;
+  animation-delay: calc(var(--reveal-delay, 0ms) + 160ms + var(--dot-i, 0) * 80ms);
+}
+
+/* Expandable answer panel: smooth height via grid rows. */
+.fg-collapse {
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 320ms var(--ease-out-soft);
+}
+.fg-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+/* Hero preview sparkline draw-in. */
+@keyframes fg-spark-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes fg-spark-area {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.12;
+  }
+}
+.fg-spark-draw {
+  stroke-dasharray: 1;
+  animation: fg-spark-draw 900ms var(--ease-out-soft) both;
+}
+.fg-spark-area {
+  opacity: 0.12;
+  animation: fg-spark-area 900ms var(--ease-out-soft) both;
+}
+
+/* Scanning shimmer across an engine bar (left to right). */
+@keyframes fg-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+.fg-shimmer {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklch, var(--violet) 55%, transparent),
+    transparent
+  );
+  animation: fg-shimmer 0.9s linear infinite;
+}
+@keyframes fg-pop {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.fg-pop {
+  animation: fg-pop 220ms var(--ease-out-soft) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fg-hero-glow,
+  .fg-live-ping,
+  .fg-engine-track,
+  .fg-engine-dot,
+  .fg-spark-draw,
+  .fg-spark-area,
+  .fg-shimmer,
+  .fg-pop,
+  .fg-reveal[data-reveal="shown"] .fg-chance-dot[data-on="true"] {
+    animation: none;
+  }
+  .fg-reveal,
+  .fg-collapse {
+    transition: none;
+  }
+  .fg-reveal[data-reveal="pending"] {
+    opacity: 1;
+    transform: none;
+  }
+  .fg-engine-dup {
+    display: none;
+  }
+  .fg-engine-marquee {
+    -webkit-mask-image: none;
+    mask-image: none;
+    overflow: visible;
+  }
+  .fg-engine-track {
+    width: 100%;
+    transform: none;
+  }
+  .fg-engine-group {
+    width: 100%;
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding-right: 0;
+  }
+}
