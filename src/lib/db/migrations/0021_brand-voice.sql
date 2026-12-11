@@ -1,0 +1,1 @@
+ALTER TABLE `organization` ADD `brand_voice` text DEFAULT 'main' NOT NULL;

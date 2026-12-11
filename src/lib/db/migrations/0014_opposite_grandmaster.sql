@@ -1,0 +1,1 @@
+CREATE INDEX `organization_stripe_customer_id_idx` ON `organization` (`stripe_customer_id`);

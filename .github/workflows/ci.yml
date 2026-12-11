@@ -1,0 +1,133 @@
+name: CI
+
+# The cheap checks (lint, typecheck, unit tests) run on every push and PR.
+# The build and Playwright jobs are slower, so they run manually:
+#
+#     gh workflow run ci.yml --ref main
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # lint + typecheck + unit tests share one job so the dependency install happens once.
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # No `version:` here on purpose. package.json pins
+      # "packageManager": "pnpm@9.15.0", and pnpm/action-setup@v4 hard-errors
+      # when a version is given in both places. The package.json pin is the
+      # exact one, so it wins.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      # Uses the package script (stubs missing .next/types/* before tsc so a
+      # pre-build clean checkout succeeds). SKIP bypasses prod secret guards in
+      # src/lib/config/env.ts.
+      - name: Typecheck
+        run: SKIP_ENV_VALIDATION=1 pnpm typecheck
+
+      - name: Unit tests
+        run: SKIP_ENV_VALIDATION=1 pnpm test
+
+  # MANUAL ONLY — see the note at the top.
+  build:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          pnpm clean || rm -rf .next .turbo
+          CI=true SKIP_ENV_VALIDATION=1 pnpm build
+
+  # MANUAL ONLY — the slowest job in this repo.
+  # Production-hardened E2E: full auth, invites, dashboard widgets, monitor
+  # add/run, models config, competitors. Uses test secrets; LLM calls fall back
+  # to sim (no keys needed).
+  e2e-tests:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Browsers (chromium)
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Generate throwaway test secrets
+        run: |
+          {
+            echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)"
+            echo "AI_KEY_ENCRYPTION_SECRET=$(openssl rand -base64 32)"
+            echo "CRON_SECRET=$(openssl rand -hex 24)"
+          } >> "$GITHUB_ENV"
+
+      - name: Prepare DB (migrate for fresh sqlite in CI)
+        env:
+          TURSO_DATABASE_URL: file:./local.db
+          NEXT_PUBLIC_APP_URL: "http://localhost:5173"
+          BETTER_AUTH_URL: "http://localhost:5173"
+        run: |
+          pnpm db:migrate || echo "migrate completed or skipped"
+          # local.db created by migrate or first dev run
+
+      - name: Build for stable E2E (prod artifacts + .next/types)
+        env:
+          CI: "true"
+          TURSO_DATABASE_URL: file:./local.db
+          NEXT_PUBLIC_APP_URL: "http://localhost:5173"
+          BETTER_AUTH_URL: "http://localhost:5173"
+        run: |
+          pnpm clean || rm -rf .next .turbo
+          pnpm build
+
+      - name: Run E2E tests (against pre-built prod server)
+        env:
+          CI: "true"
+          TURSO_DATABASE_URL: file:./local.db
+          NEXT_PUBLIC_APP_URL: "http://localhost:5173"
+          BETTER_AUTH_URL: "http://localhost:5173"
+        run: pnpm exec playwright test --reporter=list
+        # playwright.config detects CI and uses the prebuilt .next via next start.
+
+      - name: "Upload E2E report + artifacts (failures: traces/videos/screenshots)"
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-report-and-artifacts
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 30

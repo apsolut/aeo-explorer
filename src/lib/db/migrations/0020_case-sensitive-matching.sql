@@ -1,0 +1,1 @@
+ALTER TABLE `aeo_competitors` ADD `match_case_sensitive` integer DEFAULT false NOT NULL;

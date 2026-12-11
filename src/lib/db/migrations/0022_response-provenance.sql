@@ -1,0 +1,1 @@
+ALTER TABLE `aeo_llm_responses` ADD `provider_model` text;

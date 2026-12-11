@@ -1,0 +1,1 @@
+ALTER TABLE `invitation` ADD `created_at` integer DEFAULT (unixepoch()) NOT NULL;

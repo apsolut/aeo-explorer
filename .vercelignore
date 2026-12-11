@@ -1,0 +1,20 @@
+# Files Vercel does not need to build or serve this app.
+# Patterns are anchored (leading /) so they do not match same-named folders
+# deeper in the tree, e.g. src/app/(marketing)/docs.
+
+# CI definitions, tests and their output.
+/.github/
+/tests/
+/e2e/
+/playwright-report/
+/test-results/
+/coverage/
+
+# Local-only database and backups.
+/local.db
+/local.db-*
+/.backups/
+
+# Local scratch
+.vscode/
+*.log

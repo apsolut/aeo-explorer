@@ -1,0 +1,63 @@
+{
+  "crons": [
+    {
+      "path": "/api/jobs/worker",
+      "schedule": "0 * * * *"
+    }
+  ],
+  "regions": ["iad1"],
+  "functions": {
+    "src/app/api/jobs/worker/route.ts": {
+      "maxDuration": 300
+    },
+    "src/app/api/health/route.ts": {
+      "maxDuration": 10
+    },
+    "src/app/api/orgs/[orgSlug]/chat/route.ts": {
+      "maxDuration": 60
+    },
+    "src/app/api/uploads/presign/route.ts": {
+      "maxDuration": 30
+    }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=63072000; includeSubDomains; preload"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; media-src 'self' data: https:; worker-src 'self' blob:; upgrade-insecure-requests"
+        }
+      ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    }
+  ]
+}

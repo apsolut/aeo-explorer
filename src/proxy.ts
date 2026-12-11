@@ -1,0 +1,164 @@
+import "server-only";
+
+import { getSessionCookie } from "better-auth/cookies";
+import { type NextRequest, NextResponse } from "next/server";
+
+import { isMcpDisabled, isMcpKillSwitchPath } from "@/lib/auth/oauth-resume";
+import { env } from "@/lib/config/env";
+import { rateLimit } from "@/lib/rate-limit/fixed-window";
+
+/** Edge-safe nonce generator (middleware runtime has no Node crypto). */
+function generateNonce(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  // btoa on binary string, strip chars unsafe for attr value
+  return btoa(String.fromCharCode(...bytes)).replace(/[^a-zA-Z0-9]/g, "");
+}
+
+/**
+ * Optimistic redirect UX only (tenancy golden rule 3): a cookie sniff, not
+ * authorization. Real auth happens in layouts and actions via getAppContext.
+ *
+ * Production hardening (Ahrefs/Semrush parity): attach security headers
+ * UNCONDITIONALLY (CSP/HSTS/X-Content etc, frame-ancestors, upgrade-insecure) on /app paths + all /api paths
+ * (public and protected). CSP nonce-based (SEC-12) for Next + shadcn + recharts.
+ * Session cookie gate ONLY applies to /app paths (never redirect public APIs,
+ * webhooks, health, auth callbacks). Headers always present (happy, errors, redirects).
+ * Nonce-based CSP applied (SEC-12); nonce forwarded for Next + custom style usage.
+ */
+function clientIp(request: NextRequest): string {
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  const vercel = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  const xff = request.headers.get("x-forwarded-for");
+  const xffLast = xff
+    ? xff
+        .split(",")
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .pop()
+    : undefined;
+  return realIp || vercel || xffLast || "unknown";
+}
+
+export async function proxy(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  const isAppPath = pathname === "/app" || pathname.startsWith("/app/");
+  const isProd = env.NODE_ENV === "production";
+
+  if (isMcpKillSwitchPath(pathname) && isMcpDisabled()) {
+    return new NextResponse("MCP disabled", { status: 503 });
+  }
+
+  const registerPath = pathname.replace(/\/$/, "") === "/api/auth/mcp/register";
+  if (registerPath && request.method === "POST") {
+    const allowed = await rateLimit(`mcp:dcr:${clientIp(request)}`, {
+      limit: 10,
+      windowMs: 60_000,
+    });
+    if (!allowed) {
+      return new NextResponse("Too many requests", { status: 429 });
+    }
+  }
+
+  // Better Auth's MCP authorize auto-issues a code unless prompt=consent
+  // (authorize.mjs returns the code BEFORE it reads consentPage). This
+  // rewrite is the only reason consentPage runs. Matcher MUST include
+  // /api/:path* — the common Next.js example excludes /api/ and would
+  // leave F11 wide open. See src/proxy.test.ts (P0-1).
+  const authorizePath = pathname.replace(/\/$/, "") === "/api/auth/mcp/authorize";
+  if (authorizePath) {
+    const prompts = request.nextUrl.searchParams.getAll("prompt");
+    const alreadySingleConsent = prompts.length === 1 && prompts[0] === "consent";
+    if (!alreadySingleConsent) {
+      const forced = request.nextUrl.clone();
+      forced.searchParams.delete("prompt");
+      forced.searchParams.set("prompt", "consent");
+      return NextResponse.redirect(forced);
+    }
+  }
+  // Generate per-request nonce for CSP (SEC-12). Used in both CSP header and x-nonce forwarding.
+  const nonce = generateNonce();
+
+  // Always attach security headers (CSP/HSTS + baseline) for SaaS grade on protected routes.
+  // Applied UNCONDITIONALLY to /app/* and /api/* for zero-leak header coverage.
+  // Covers both happy-path responses, errors and auth-redirects (no leaks of missing headers).
+  const attachSecurityHeaders = (res: NextResponse) => {
+    res.headers.set("X-Content-Type-Options", "nosniff");
+    res.headers.set("X-Frame-Options", "DENY");
+    res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    // Unconditional HSTS (belt + vercel.json blanket) — harmless on non-https, matches Ahrefs zero-trust.
+    res.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
+    // SEC-12: nonce-based CSP (Next 15+/16 supports x-nonce for auto nonce attrs on framework scripts).
+    // script-src stays nonce-strict (the XSS-critical directive).
+    const scriptSrc = isProd
+      ? `script-src 'self' 'nonce-${nonce}'`
+      : `script-src 'self' 'nonce-${nonce}' 'unsafe-eval'`;
+    // style-src allows inline: React style={{}} ATTRIBUTES cannot carry a nonce, and a nonce's
+    // presence voids 'unsafe-inline' — so the previous nonce-only policy silently stripped every
+    // inline style (all recharts marks, sparkline heights, chart bar widths rendered transparent).
+    // Style injection is a far weaker vector than script injection; scripts remain nonced.
+    const styleSrc = `style-src 'self' 'unsafe-inline'`;
+    const csp = [
+      "default-src 'self'",
+      scriptSrc,
+      styleSrc,
+      "img-src 'self' data: https:",
+      "font-src 'self' data:",
+      "connect-src 'self' https:",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "object-src 'none'",
+      "media-src 'self' data: https:",
+      "worker-src 'self' blob:",
+      "upgrade-insecure-requests",
+    ].join("; ");
+    res.headers.set("Content-Security-Policy", csp);
+    return res;
+  };
+
+  try {
+    const sessionCookie = getSessionCookie(request);
+
+    if (isAppPath && !sessionCookie) {
+      const signIn = new URL("/auth/sign-in", request.url);
+      const fullNext = pathname + (request.nextUrl.search || "");
+      signIn.searchParams.set("next", fullNext.length > 1 ? fullNext : "/app");
+      const redirect = NextResponse.redirect(signIn);
+      return attachSecurityHeaders(redirect);
+    }
+
+    // Forward nonce on the *request* so that headers() inside server components (layout, etc)
+    // and SSR render of "use client" components sees x-nonce for passing to <style nonce> etc.
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set("x-nonce", nonce);
+
+    // Unconditional headers for /app/* + /api/* (api calls never redirected by cookie gate)
+    const response = NextResponse.next({ request: { headers: requestHeaders } });
+    return attachSecurityHeaders(response);
+  } catch {
+    // Cookie gate must never 500 / crash protected routes (edge case: malformed req, lib transient).
+    // Graceful: fall back to sign-in (optimistic UX) ONLY for app paths; real auth still enforced server-side.
+    // Hardened: always carry next (like happy path) so post-error bounce lands user where intended.
+    if (isAppPath) {
+      const signIn = new URL("/auth/sign-in", request.url);
+      const fullNext = pathname + (request.nextUrl.search || "");
+      signIn.searchParams.set("next", fullNext.length > 1 ? fullNext : "/app");
+      const redirect = NextResponse.redirect(signIn);
+      return attachSecurityHeaders(redirect);
+    }
+    // For api paths (or others): return next with full security headers, no redirect/crash.
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set("x-nonce", nonce);
+    const response = NextResponse.next({ request: { headers: requestHeaders } });
+    return attachSecurityHeaders(response);
+  }
+}
+
+export const config = {
+  matcher: ["/app", "/app/:path*", "/api", "/api/:path*"],
+};
+
+// Export alias for any legacy code that expects a `middleware` named export (Next 16 proxy convention primary).
+export { proxy as middleware };
