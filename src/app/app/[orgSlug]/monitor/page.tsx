@@ -10,6 +10,8 @@ import {
   getQueryLeaderboard,
   listAeoCompetitors,
 } from "@/features/aeo/queries";
+import { readDefaultScanCadence } from "@/features/aeo/scan-schedule";
+import { db } from "@/lib/db/client";
 import { can, getAppContext } from "@/lib/tenancy";
 import { EmptyState, ErrorBoundary, PageHeader, SectionHeading } from "@/shared/components";
 import { Button } from "@/shared/components/ui/button";
@@ -78,6 +80,9 @@ export default async function MonitorPage({
           <QueryMonitorPanel
             orgSlug={orgSlug}
             canRun={can(ctx.member.role, "aeo:run")}
+            workspaceDefaultCadence={
+              await readDefaultScanCadence(db, ctx.org.id).catch(() => "weekly" as const)
+            }
             initialAnswerStyle={aiCfg?.defaultAnswerStyle ?? undefined}
             entities={entityTermsOf(comps)}
           />

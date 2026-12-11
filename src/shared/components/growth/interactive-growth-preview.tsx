@@ -17,6 +17,7 @@ import {
 type Tab = "All" | PreviewEngine;
 const TABS: Tab[] = ["All", "ChatGPT", "Perplexity", "Claude", "Gemini", "Grok"];
 
+const DISPATCH_MS = 450;
 const SWEEP_STEP_MS = 460;
 const SWEEP_SETTLE_MS = 900;
 const AUTO_SWEEP_DELAY_MS = 1200;
@@ -111,6 +112,14 @@ function clearSweepTimers(timers: TimerRef) {
 
 type SweepPhase = "idle" | "queued" | "checking" | "done";
 
+/** Sample buyer questions cycled through on every "Run check" (fictional Northwind prompts). */
+const RUN_QUESTIONS = [
+  ...PREVIEW.questions.map((q) => q.q),
+  "Which BI platform integrates best with Snowflake?",
+] as const;
+
+type RunStage = "idle" | "dispatch" | "scan";
+
 /**
  * Landing hero preview, interactive: engine tabs switch the visibility %, share-of-voice bars
  * and sparkline; a "Run check" button (and one gentle auto sweep after mount) scans the five
@@ -120,27 +129,49 @@ type SweepPhase = "idle" | "queued" | "checking" | "done";
 export function InteractiveGrowthPreview({ className }: { className?: string }) {
   const [tab, setTab] = useState<Tab>("All");
   const [sweepStep, setSweepStep] = useState<number | null>(null); // null = not sweeping
+  const [stage, setStage] = useState<RunStage>("idle");
+  const [questionIdx, setQuestionIdx] = useState(0);
   const [runId, setRunId] = useState(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const tabsId = useId();
 
-  const runSweep = useCallback(() => {
+  const runSweep = useCallback((advanceQuestion: boolean) => {
     clearSweepTimers(timers);
+    if (advanceQuestion) setQuestionIdx((i) => (i + 1) % RUN_QUESTIONS.length);
     if (prefersReducedMotion()) return;
     setTab("All");
-    setSweepStep(0);
+    // 1. Dispatch: the question is sent to the five engines (~450ms).
+    setStage("dispatch");
+    setSweepStep(-1); // every engine "Queued"
     setRunId((n) => n + 1);
-    SWEEP_ORDER.forEach((_, i) => {
-      timers.current.push(setTimeout(() => setSweepStep(i + 1), (i + 1) * SWEEP_STEP_MS));
-    });
+    // 2. Engine scan sweep, left to right.
     timers.current.push(
-      setTimeout(() => setSweepStep(null), SWEEP_ORDER.length * SWEEP_STEP_MS + SWEEP_SETTLE_MS),
+      setTimeout(() => {
+        setStage("scan");
+        setSweepStep(0);
+      }, DISPATCH_MS),
+    );
+    SWEEP_ORDER.forEach((_, i) => {
+      timers.current.push(
+        setTimeout(() => setSweepStep(i + 1), DISPATCH_MS + (i + 1) * SWEEP_STEP_MS),
+      );
+    });
+    // 3. Settle back on the score bars & sparkline.
+    timers.current.push(
+      setTimeout(
+        () => {
+          setSweepStep(null);
+          setStage("idle");
+        },
+        DISPATCH_MS + SWEEP_ORDER.length * SWEEP_STEP_MS + SWEEP_SETTLE_MS,
+      ),
     );
   }, []);
+  const runFromButton = useCallback(() => runSweep(true), [runSweep]);
 
   useEffect(() => {
     if (prefersReducedMotion()) return;
-    const t = setTimeout(runSweep, AUTO_SWEEP_DELAY_MS);
+    const t = setTimeout(() => runSweep(false), AUTO_SWEEP_DELAY_MS);
     timers.current.push(t);
     return () => clearSweepTimers(timers);
   }, [runSweep]);
@@ -182,7 +213,7 @@ export function InteractiveGrowthPreview({ className }: { className?: string }) 
           </p>
           <button
             type="button"
-            onClick={runSweep}
+            onClick={runFromButton}
             disabled={sweeping}
             className="group inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full bg-good px-3 py-1 text-xs font-semibold text-white shadow-xs hover:bg-good/90 dark:text-[#0b1f18] transition-all outline-none hover:-translate-y-px hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-80 motion-reduce:hover:translate-y-0"
           >
@@ -200,6 +231,65 @@ export function InteractiveGrowthPreview({ className }: { className?: string }) 
             {sweeping ? "Checking…" : "Run check"}
           </button>
         </div>
+
+        {/* Question strip: fixed height in every state, so the card never jumps. */}
+        <div
+          className={cn(
+            "relative mb-3 flex h-[4.75rem] items-center gap-3 overflow-hidden rounded-[18px] border bg-card px-4 shadow-xs transition-colors sm:h-14",
+            stage === "dispatch" ? "border-good/60 fg-question-dispatch" : "border-border",
+          )}
+          data-testid="hero-question-strip"
+          data-stage={stage}
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              stage === "idle" ? "bg-violet/50" : "bg-good fg-engine-dot",
+            )}
+          />
+          <p className="grid min-w-0 flex-1 text-[13px] leading-snug sm:text-sm [&>*]:col-start-1 [&>*]:row-start-1">
+            <span
+              className={cn(
+                "min-w-0 transition-opacity duration-200 motion-reduce:transition-none",
+                stage === "idle" ? "opacity-100" : "opacity-0",
+              )}
+              aria-hidden={stage !== "idle"}
+            >
+              <span className="text-muted-foreground">Asking {SWEEP_ORDER.length} engines: </span>
+              <span className="font-semibold">&ldquo;{RUN_QUESTIONS[questionIdx]}&rdquo;</span>
+            </span>
+            <span
+              className={cn(
+                "min-w-0 transition-opacity duration-200 motion-reduce:transition-none",
+                stage === "idle" ? "opacity-0" : "opacity-100",
+              )}
+              aria-hidden={stage === "idle"}
+            >
+              <span className="font-semibold text-good">
+                {stage === "dispatch"
+                  ? `Sending question to ${SWEEP_ORDER.length} engines…`
+                  : `Reading answers from ${SWEEP_ORDER.length} engines…`}
+              </span>{" "}
+              <span className="text-muted-foreground">
+                &ldquo;{RUN_QUESTIONS[questionIdx]}&rdquo;
+              </span>
+            </span>
+          </p>
+          {stage === "dispatch" ? (
+            <span
+              aria-hidden="true"
+              className="fg-question-flow absolute inset-x-0 bottom-0 h-0.5"
+            />
+          ) : null}
+        </div>
+        <p className="sr-only" aria-live="polite">
+          {stage === "dispatch"
+            ? `Sending question to ${SWEEP_ORDER.length} engines: ${RUN_QUESTIONS[questionIdx]}`
+            : stage === "scan"
+              ? `Scanning ${SWEEP_ORDER[Math.min(Math.max(sweepStep ?? 0, 0), SWEEP_ORDER.length - 1)]}`
+              : `Tracking: ${RUN_QUESTIONS[questionIdx]}`}
+        </p>
 
         {/* Engine tabs */}
         <div
@@ -221,6 +311,7 @@ export function InteractiveGrowthPreview({ className }: { className?: string }) 
                   if (sweeping) {
                     clearSweepTimers(timers);
                     setSweepStep(null);
+                    setStage("idle");
                   }
                   setTab(t);
                 }}
@@ -292,11 +383,11 @@ export function InteractiveGrowthPreview({ className }: { className?: string }) 
                           aria-hidden="true"
                           className="invisible inline-flex items-center gap-0.5 px-1.5"
                         >
-                          Mentioned <Check aria-hidden="true" className="size-3" />
+                          Reading answer…
                         </span>
                         {phase === "checking" ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-violet-soft px-1.5 text-violet">
-                            Checking…
+                            Reading answer…
                           </span>
                         ) : phase === "done" ? (
                           <span className="fg-pop inline-flex items-center gap-0.5 rounded-full bg-good-soft px-1.5 text-good">
@@ -331,7 +422,9 @@ export function InteractiveGrowthPreview({ className }: { className?: string }) 
             </ul>
             <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">
               {sweeping
-                ? `Scanning ${SWEEP_ORDER[Math.min(sweepStep ?? 0, SWEEP_ORDER.length - 1)]}…`
+                ? stage === "dispatch"
+                  ? `Sending question to ${SWEEP_ORDER.length} engines…`
+                  : `Scanning ${SWEEP_ORDER[Math.min(Math.max(sweepStep ?? 0, 0), SWEEP_ORDER.length - 1)]}…`
                 : "Fictional example data"}
             </p>
           </div>

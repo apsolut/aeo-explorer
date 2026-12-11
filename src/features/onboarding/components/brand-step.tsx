@@ -6,7 +6,7 @@ import { Label } from "@/shared/components/ui/label";
 /**
  * Brand step: who are we tracking? Powers first value — the answers become the
  * workspace's owned brand entity (share of voice needs to know who "you" are) and
- * seed three buyer-style prompts on a daily check schedule.
+ * seed three buyer-style prompts on the workspace default scan schedule (weekly by default).
  */
 export function BrandStep({
   brandName,

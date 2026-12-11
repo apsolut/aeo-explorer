@@ -23,10 +23,11 @@ import {
   aeoVisibilityRuns,
 } from "@/lib/db/schema";
 import { encryptKey } from "@/lib/security/encrypt";
-import { AEO_CADENCES } from "./lib/constants";
+import { AEO_CADENCES, type AeoCadence } from "./lib/constants";
+import { readDefaultScanCadence } from "./scan-schedule";
 import { persistVisibilityRun } from "./persist-run";
 import { isProtectedOrg, keyGateBlockedReason } from "./lib/demo-orgs";
-import { assertCan, getOrgDb } from "@/lib/tenancy";
+import { assertCan, can, getOrgDb } from "@/lib/tenancy";
 import { orgAction } from "@/shared/lib/action";
 
 /** Showcase / protected orgs: writes are owner/admin (aeo:run). Members may only read. */
@@ -563,18 +564,20 @@ const addQuerySchema = z.object({
   prompt: z.string().min(3).max(500), // SEC-07 + SEC-17 unbounded DoS guard
   topic: z.string().max(200).nullable().optional(), // SEC-17: length bound (DoS / bloat)
   // manual = only via Run buttons; the rest auto-run by the cron worker.
-  cadence: z.enum(AEO_CADENCES).optional().default("manual"),
+  // Omitted = inherit the workspace default scan schedule (Settings → Workspace;
+  // "weekly" when unset). An explicit value is a per-query choice.
+  cadence: z.enum(AEO_CADENCES).optional(),
 });
 
 export const addAeoQuery = orgAction(
   addQuerySchema,
   "aeo:write",
-  async ({ prompt, topic, cadence }, ctx) => {
+  async ({ prompt, topic, cadence: explicitCadence }, ctx) => {
     assertProtectedAeoWrite(ctx);
     // Scheduling is spend: a non-manual cadence bills on a cron with nobody
     // watching, so it needs the same role as pressing Run (owner/admin) —
     // members can curate prompts but not schedule them.
-    if (cadence && cadence !== "manual") assertCan(ctx, "aeo:run");
+    if (explicitCadence && explicitCadence !== "manual") assertCan(ctx, "aeo:run");
     const orgId = ctx.org.id;
     if (!(await rateLimit(`aeo:write:${orgId}`, { limit: 30, windowMs: 60_000 }))) {
       throw new Error("Rate limit exceeded for AEO writes. Please wait a minute.");
@@ -583,6 +586,15 @@ export const addAeoQuery = orgAction(
     // Built-in cap 25; the public showcase may tighten it (operator orgs exempt).
     const showcase = getShowcaseLimits();
     const questionCap = effectiveQuestionCap(showcase, isProtectedOrg(orgId));
+
+    // New queries follow the workspace default unless the caller chose a cadence.
+    // Members cannot schedule spend themselves, so for them an inherited default
+    // only applies when it is "manual"; otherwise their queries stay manual and an
+    // owner/admin can schedule them later (per query or via "apply to all").
+    let cadence: AeoCadence = explicitCadence ?? (await readDefaultScanCadence(db, orgId));
+    if (explicitCadence === undefined && cadence !== "manual" && !can(ctx.member.role, "aeo:run")) {
+      cadence = "manual";
+    }
 
     // Enforce max 25 queries per org (addQuery max25 per spec; run caps active slice to 25).
     // TOCTOU fixed: count + insert inside tx (SEC-29). Uses getOrgDb (Turso remote safe, never local.db).
@@ -609,7 +621,7 @@ export const addAeoQuery = orgAction(
           prompt,
           topic: topic ?? null,
           isActive: true,
-          cadence: cadence ?? "manual",
+          cadence,
         })
         .returning({
           id: aeoQueries.id,

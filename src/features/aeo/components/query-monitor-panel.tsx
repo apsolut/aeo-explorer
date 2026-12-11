@@ -23,6 +23,7 @@ import {
   CADENCE_LABELS,
   DEFAULT_ANSWER_STYLE,
 } from "@/features/aeo/lib/constants";
+import type { AeoCadence } from "@/features/aeo/lib/constants";
 import type { EntityTerms } from "@/features/aeo/lib/mention-context";
 import { EmptyState, ErrorBoundary, RelativeTime, Spinner } from "@/shared/components";
 import { ConfirmDialog } from "@/shared/components/forms/confirm-dialog";
@@ -100,6 +101,7 @@ function convertServerRun(
 export function QueryMonitorPanel({
   orgSlug,
   canRun = true,
+  workspaceDefaultCadence,
   initialAnswerStyle,
   entities = [],
 }: {
@@ -113,6 +115,8 @@ export function QueryMonitorPanel({
    * "the buttons are broken".
    */
   canRun?: boolean;
+  /** Workspace default scan schedule, shown in the Edit query dialog. */
+  workspaceDefaultCadence?: AeoCadence;
   /** Workspace default answer style (Settings → AI Providers); falls back to Short. */
   initialAnswerStyle?: AnswerStyle;
 }) {
@@ -786,6 +790,7 @@ export function QueryMonitorPanel({
             cadence: editing.cadence,
           }}
           canSchedule={canRun}
+          workspaceDefaultCadence={workspaceDefaultCadence}
           open={!!editing}
           onOpenChange={(open) => {
             if (!open) setEditing(null);

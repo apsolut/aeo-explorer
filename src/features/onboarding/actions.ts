@@ -19,7 +19,7 @@ const completeOnboardingSchema = z.object({
     .max(10)
     .optional(),
   // Brand step: powers first value — the owned brand entity (share-of-voice needs to
-  // know who "you" are) plus three starter prompts on a daily check schedule.
+  // know who "you" are) plus three starter prompts on the workspace default scan schedule (weekly unless changed).
   brandName: z.string().trim().max(120).optional(),
   brandCategory: z.string().trim().max(120).optional(),
   brandWebsite: z.string().trim().max(2048).optional(),
@@ -103,7 +103,7 @@ export async function completeOnboarding(input: CompleteOnboardingInput) {
 
   // 5. Brand + starter prompts — best-effort like invites (never strands the user).
   //    Creates the OWNED brand entity (share-of-voice can't identify "you" without it)
-  //    and seeds three buyer-style prompts on a daily cadence, so a fresh workspace
+  //    and seeds three buyer-style prompts on the workspace default scan schedule (weekly by default), so a fresh workspace
   //    reaches its first real visibility data in one click from the dashboard.
   const brand = data.brandName?.trim();
   if (canManage && brand) {
@@ -142,7 +142,6 @@ export async function completeOnboarding(input: CompleteOnboardingInput) {
             await addAeoQuery(finalSlug, {
               prompt,
               topic: category || null,
-              cadence: "daily",
             });
           } catch (err) {
             console.error("onboarding query seed failed (continuing)", prompt, err);

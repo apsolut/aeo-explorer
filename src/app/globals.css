@@ -730,6 +730,37 @@ label {
   );
   animation: fg-shimmer 0.9s linear infinite;
 }
+/* Hero question strip: gentle pulse while the question is dispatched to the engines. */
+@keyframes fg-question-dispatch {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--good) 0%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in oklch, var(--good) 18%, transparent);
+  }
+}
+.fg-question-dispatch {
+  animation: fg-question-dispatch 450ms ease-in-out both;
+}
+@keyframes fg-question-flow {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+.fg-question-flow {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklch, var(--good) 85%, transparent),
+    transparent
+  );
+  animation: fg-question-flow 450ms ease-out both;
+}
+
 @keyframes fg-pop {
   from {
     transform: scale(0.85);
@@ -753,6 +784,8 @@ label {
   .fg-spark-area,
   .fg-shimmer,
   .fg-pop,
+  .fg-question-dispatch,
+  .fg-question-flow,
   .fg-reveal[data-reveal="shown"] .fg-chance-dot[data-on="true"] {
     animation: none;
   }

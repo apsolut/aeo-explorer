@@ -23,12 +23,20 @@ export const CANONICAL_AEO_MODELS = [
  * Query run cadences. `manual` = only when the user clicks Run (never auto-scheduled).
  * The scheduler treats any unrecognized cadence value as `manual` (fail-safe: no spend).
  */
-export const AEO_CADENCES = ["manual", "hourly", "daily", "weekly", "monthly"] as const;
+export const AEO_CADENCES = [
+  "manual",
+  "hourly",
+  "daily",
+  "every_3_days",
+  "weekly",
+  "monthly",
+] as const;
 export type AeoCadence = (typeof AEO_CADENCES)[number];
 
 export const CADENCE_INTERVAL_MS: Record<Exclude<AeoCadence, "manual">, number> = {
   hourly: 60 * 60 * 1000,
   daily: 24 * 60 * 60 * 1000,
+  every_3_days: 3 * 24 * 60 * 60 * 1000,
   weekly: 7 * 24 * 60 * 60 * 1000,
   monthly: 30 * 24 * 60 * 60 * 1000,
 };
@@ -37,9 +45,45 @@ export const CADENCE_LABELS: Record<AeoCadence, string> = {
   manual: "Manual only",
   hourly: "Every hour",
   daily: "Every day",
-  weekly: "Every week",
+  every_3_days: "Every 3 days",
+  weekly: "Every week (recommended)",
   monthly: "Every month",
 };
+
+/**
+ * Workspace-wide default scan schedule (Settings → Workspace → Scan schedule).
+ * Stored in the existing `organization.metadata` JSON text column, so no migration.
+ * New queries without an explicit cadence inherit it; unset = weekly.
+ */
+export const DEFAULT_SCAN_CADENCE: AeoCadence = "weekly";
+
+export const SCAN_CADENCE_RECOMMENDATION =
+  "No need to track every day — minimum every 3 days, weekly is best.";
+
+export function isAeoCadence(value: unknown): value is AeoCadence {
+  return typeof value === "string" && (AEO_CADENCES as readonly string[]).includes(value);
+}
+
+/** Parse `organization.metadata` (JSON text or already-parsed object) into a plain object. */
+export function parseOrgMetadata(raw: unknown): Record<string, unknown> {
+  let value = raw;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return {};
+    }
+  }
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? { ...(value as Record<string, unknown>) }
+    : {};
+}
+
+/** Workspace default scan cadence from org metadata; falls back to weekly when unset/invalid. */
+export function defaultScanCadenceFromMetadata(raw: unknown): AeoCadence {
+  const value = parseOrgMetadata(raw).defaultScanCadence;
+  return isAeoCadence(value) ? value : DEFAULT_SCAN_CADENCE;
+}
 
 /**
  * Shared analysis windows for the dashboard (and any page that wants to agree with it).

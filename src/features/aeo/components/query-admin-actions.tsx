@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { deleteAeoQuery, updateAeoQuery } from "@/features/aeo/actions";
 import { QueryEditDialog } from "@/features/aeo/components/query-edit-dialog";
+import type { AeoCadence } from "@/features/aeo/lib/constants";
 import { ConfirmDialog } from "@/shared/components/forms/confirm-dialog";
 import { Button } from "@/shared/components/ui/button";
 
@@ -18,8 +19,10 @@ import { Button } from "@/shared/components/ui/button";
 export function QueryAdminActions({
   orgSlug,
   query,
+  workspaceDefaultCadence,
 }: {
   orgSlug: string;
+  workspaceDefaultCadence?: AeoCadence;
   query: { id: string; prompt: string; topic?: string | null; cadence: string; isActive: boolean };
 }) {
   const router = useRouter();
@@ -98,6 +101,7 @@ export function QueryAdminActions({
           orgSlug={orgSlug}
           query={query}
           canSchedule
+          workspaceDefaultCadence={workspaceDefaultCadence}
           open={editOpen}
           onOpenChange={setEditOpen}
           onSaved={() => router.refresh()}

@@ -27,6 +27,7 @@ export function QueryEditDialog({
   orgSlug,
   query,
   canSchedule,
+  workspaceDefaultCadence,
   open,
   onOpenChange,
   onSaved,
@@ -35,6 +36,8 @@ export function QueryEditDialog({
   query: { id: string; prompt: string; topic?: string | null; cadence: string };
   /** aeo:run (owner/admin): shows the schedule select. */
   canSchedule: boolean;
+  /** Workspace default scan schedule (Settings → Workspace); shown as a helper note. */
+  workspaceDefaultCadence?: AeoCadence;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved?: () => void;
@@ -118,6 +121,16 @@ export function QueryEditDialog({
                     </option>
                   ))}
                 </select>
+                {workspaceDefaultCadence ? (
+                  <span
+                    className="mt-1 block font-normal text-xs text-muted-foreground"
+                    data-testid="query-edit-workspace-default"
+                  >
+                    Workspace default:{" "}
+                    {CADENCE_LABELS[workspaceDefaultCadence].replace(" (recommended)", "")} —
+                    changing this overrides only this query.
+                  </span>
+                ) : null}
                 <span className="mt-1 block font-normal text-xs text-muted-foreground">
                   Scheduled scans run unattended and spend on your configured keys. Manual runs only
                   when someone presses Run.

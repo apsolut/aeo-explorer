@@ -13,6 +13,10 @@ import { type ActionResult, orgAction } from "@/shared/lib/action";
 import { db } from "@/lib/db/client";
 import { BRAND_VOICES } from "@/lib/db/schema";
 import * as schema from "@/lib/db/schema";
+import { AEO_CADENCES } from "@/features/aeo/lib/constants";
+import { saveDefaultScanCadence } from "@/features/aeo/scan-schedule";
+import { isProtectedOrg } from "@/features/aeo/lib/demo-orgs";
+import { UserFacingError } from "@/lib/tenancy/errors";
 
 /**
  * Settings server actions (Phase 3). Every action goes through orgAction
@@ -541,3 +545,34 @@ export async function revokeAllOauthClients(input: { orgSlug?: string } = {}) {
     };
   }
 }
+
+/**
+ * Workspace default scan schedule (Settings → Workspace → Scan schedule).
+ * Owner/admin only (org:update). Stored in organization.metadata — no migration.
+ * With `applyToAll`, every existing query in THIS workspace is moved to the
+ * chosen schedule in the same transaction.
+ */
+export const updateWorkspaceScanSchedule = orgAction(
+  z.object({
+    cadence: z.enum(AEO_CADENCES),
+    applyToAll: z.boolean().optional().default(false),
+  }),
+  "org:update",
+  async ({ cadence, applyToAll }, ctx) => {
+    const orgId = ctx.org.id;
+    if (!(await rateLimit(`settings:write:${orgId}`, { limit: 10, windowMs: 60_000 }))) {
+      throw new Error("Rate limit exceeded for org updates. Please wait a minute.");
+    }
+    if (isProtectedOrg(orgId)) {
+      throw new UserFacingError("The shared showcase workspace keeps its scan schedule fixed.");
+    }
+    const result = await saveDefaultScanCadence(db, orgId, cadence, applyToAll);
+    try {
+      const base = `/app/${ctx.org.slug}`;
+      revalidatePath(`${base}/settings/general`);
+      revalidatePath(`${base}/monitor`);
+      revalidatePath(base);
+    } catch {} // best-effort revalidation
+    return { ...result, appliedToAll: applyToAll };
+  },
+);

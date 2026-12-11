@@ -10,6 +10,8 @@ import { CADENCE_LABELS } from "@/features/aeo/lib/constants";
 import { entityTermsOf } from "@/features/aeo/lib/mention-context";
 import { getAeoAiConfig, getQueryPerformance, listAeoCompetitors } from "@/features/aeo/queries";
 import { RunQueryButton } from "@/features/aeo/components/run-query-button";
+import { readDefaultScanCadence } from "@/features/aeo/scan-schedule";
+import { db } from "@/lib/db/client";
 import { can, getAppContext } from "@/lib/tenancy";
 import { CopyButton } from "@/shared/components/data-display/copy-button";
 import {
@@ -111,6 +113,9 @@ export default async function QueryPerformancePage({
                       cadence: perf.query.cadence,
                       isActive: perf.query.isActive,
                     }}
+                    workspaceDefaultCadence={
+                      await readDefaultScanCadence(db, ctx.org.id).catch(() => "weekly" as const)
+                    }
                   />
                 </>
               ) : null}

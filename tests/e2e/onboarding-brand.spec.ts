@@ -3,12 +3,12 @@ import { expect, test } from "@playwright/test";
 /**
  * Onboarding-to-first-value (plan Step 4): the REAL 4-step wizard walk —
  * profile → workspace → brand → invites — then assert the dashboard reaches
- * "first value": seeded starter prompts (daily cadence) and the run-first-check
+ * "first value": seeded starter prompts (workspace default scan schedule, weekly by default) and the run-first-check
  * gate, without any DB force or __e2eCompleteOnboarding shortcut.
  */
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("brand step seeds owned brand + three daily starter prompts", async ({ page }) => {
+test("brand step seeds owned brand + three weekly starter prompts", async ({ page }) => {
   const e2eHeaders = { "x-e2e-test": "1", "x-playwright-e2e": "onboarding-brand" };
   await page.context().clearCookies();
   const unique = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
