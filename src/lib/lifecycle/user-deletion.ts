@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import "server-only";
 
 import { env } from "@/lib/config/env";
@@ -9,7 +9,12 @@ import { registerJobHandler } from "@/lib/jobs/handlers";
 import { enqueue } from "@/lib/jobs/queue";
 import type { JobHandler } from "@/lib/jobs/types";
 import { recordAudit } from "./audit";
-import { expediteOrgHardDelete, hardDeleteAfter } from "./org-deletion";
+import {
+  expediteOrgHardDelete,
+  hardDeleteAfter,
+  hardDeleteOrgCore,
+  type LifecycleStorage,
+} from "./org-deletion";
 
 /**
  * User account deletion (blueprint Phase 9b). Two tiers, mirroring the org
@@ -333,3 +338,162 @@ export function createUserHardDeleteHandler(): JobHandler<"user.hard-delete"> {
 }
 
 registerJobHandler("user.hard-delete", createUserHardDeleteHandler());
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Platform-admin purge (real row removal)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Suffix of the anonymized husk email the GDPR scrub writes. */
+export const SCRUBBED_EMAIL_SUFFIX = "@deleted.invalid";
+
+export function isScrubbedUserEmail(email: string): boolean {
+  return email.toLowerCase().endsWith(SCRUBBED_EMAIL_SUFFIX);
+}
+
+export interface PurgeUserResult {
+  /** True when the target was an already-anonymized `deleted-*@deleted.invalid` husk. */
+  wasScrubbed: boolean;
+  /** Sole-owned workspaces hard-deleted inline (live ones expedited first). */
+  deletedOrgSlugs: string[];
+  /** Memberships removed from shared workspaces (content stays org-owned). */
+  removedMemberships: number;
+}
+
+export class UserNotFoundError extends Error {
+  constructor(userId: string) {
+    super(`User not found: ${userId}`);
+    this.name = "UserNotFoundError";
+  }
+}
+
+/**
+ * Platform-admin hard delete: removes the `user` row itself from the backend,
+ * unlike the GDPR scrub (hardDeleteUserCore) which keeps an anonymized husk so
+ * authored content in shared workspaces keeps a stable (anonymized) author.
+ *
+ * Runs as:
+ * 1. Sole-owned workspaces: expedited (if still live) and hard-deleted inline,
+ *    storage prefix included, so no ownerless workspace is left behind. Other
+ *    members of such a workspace lose it, exactly as the admin's own
+ *    "Delete workspace" action would do.
+ * 2. One transaction:
+ *    - shared-workspace memberships removed (+ `member.left` audit row, which
+ *      keeps the member id, so the org's audit trail survives the user),
+ *    - invitations the user sent, sessions, accounts (cascade FKs anyway),
+ *    - OAuth/MCP tokens + consents, confirmation tokens, pending invitations
+ *      addressed to the user's email, verification rows for that email,
+ *    - OAuth applications registered by the user: owner set to null,
+ *    - deletion markers the user requested on other accounts: cleared,
+ *    - the user's own platform jobs (e.g. a scheduled user.hard-delete),
+ *    - the user row.
+ * Idempotent: purging a missing user throws UserNotFoundError; purging an
+ * existing husk removes it.
+ */
+export async function purgeUserAccount(
+  userId: string,
+  database: Db = defaultDb,
+  storage?: LifecycleStorage,
+): Promise<PurgeUserResult> {
+  const [target] = await database
+    .select({ id: schema.user.id, email: schema.user.email })
+    .from(schema.user)
+    .where(eq(schema.user.id, userId))
+    .limit(1);
+  if (!target) throw new UserNotFoundError(userId);
+
+  const { memberships, soleOwned } = await inspectMemberships(userId, database);
+
+  const deletedOrgSlugs: string[] = [];
+  for (const m of soleOwned) {
+    // Backdate the marker (live or still inside its grace window) so the inline
+    // cascade is never skipped as "grace-pending".
+    await expediteOrgHardDelete(m.orgId, null, database);
+    const outcome = storage
+      ? await hardDeleteOrgCore(database, m.orgId, storage)
+      : await hardDeleteOrgCore(database, m.orgId);
+    if (outcome.outcome === "deleted") deletedOrgSlugs.push(m.orgSlug);
+  }
+
+  const soleOwnedIds = new Set(soleOwned.map((m) => m.orgId));
+  const shared = memberships.filter((m) => !soleOwnedIds.has(m.orgId));
+  const email = target.email.toLowerCase();
+  let removedMemberships = 0;
+
+  await database.transaction(async (tx) => {
+    for (const membership of shared) {
+      // The workspace may have been removed concurrently; only audit if it exists.
+      const [org] = await tx
+        .select({ id: schema.organization.id })
+        .from(schema.organization)
+        .where(eq(schema.organization.id, membership.orgId))
+        .limit(1);
+      const result = await tx
+        .delete(schema.member)
+        .where(eq(schema.member.id, membership.memberId));
+      removedMemberships += result.rowsAffected;
+      if (org) {
+        await recordAudit(
+          {
+            orgId: membership.orgId,
+            actorMemberId: null,
+            action: "member.left",
+            target: membership.memberId,
+            meta: { reason: "account-deleted-by-admin" },
+          },
+          tx as unknown as Db,
+        );
+      }
+    }
+
+    await tx.delete(schema.invitation).where(eq(schema.invitation.inviterId, userId));
+    if (!isScrubbedUserEmail(email)) {
+      await tx
+        .delete(schema.invitation)
+        .where(
+          and(eq(schema.invitation.email, target.email), eq(schema.invitation.status, "pending")),
+        );
+    }
+    await tx.delete(schema.session).where(eq(schema.session.userId, userId));
+    await tx.delete(schema.account).where(eq(schema.account.userId, userId));
+    await tx.delete(schema.oauthAccessToken).where(eq(schema.oauthAccessToken.userId, userId));
+    await tx.delete(schema.oauthConsent).where(eq(schema.oauthConsent.userId, userId));
+    await tx
+      .update(schema.oauthApplication)
+      .set({ userId: null })
+      .where(eq(schema.oauthApplication.userId, userId));
+    await tx.delete(schema.confirmationTokens).where(eq(schema.confirmationTokens.userId, userId));
+    await tx
+      .delete(schema.verification)
+      .where(
+        or(eq(schema.verification.identifier, target.email), eq(schema.verification.value, userId)),
+      );
+    await tx
+      .update(schema.user)
+      .set({ deletionRequestedBy: null })
+      .where(eq(schema.user.deletionRequestedBy, userId));
+    await tx
+      .update(schema.organization)
+      .set({ deletionRequestedBy: null })
+      .where(eq(schema.organization.deletionRequestedBy, userId));
+    await tx.delete(schema.jobs).where(eq(schema.jobs.userId, userId));
+
+    const memberIds = memberships.map((m) => m.memberId);
+    if (memberIds.length > 0) {
+      // Retained sole-owned memberships are gone with their org; this is a no-op
+      // for them and a safety net if an org cascade was skipped.
+      await tx.delete(schema.member).where(inArray(schema.member.id, memberIds));
+    }
+
+    await tx.delete(schema.user).where(eq(schema.user.id, userId));
+  });
+
+  console.info(
+    `[lifecycle] user purged by admin user=${userId} husk=${isScrubbedUserEmail(target.email)} deletedOrgs=${deletedOrgSlugs.length} removedMemberships=${removedMemberships}`,
+  );
+
+  return {
+    wasScrubbed: isScrubbedUserEmail(target.email),
+    deletedOrgSlugs: deletedOrgSlugs.sort(),
+    removedMemberships,
+  };
+}

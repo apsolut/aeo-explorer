@@ -3,11 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 
-import { getAdminActor } from "@/lib/auth/admin";
+import { getAdminActor, isAdminEmail } from "@/lib/auth/admin";
 import { isProtectedOrg } from "@/lib/config/protected-orgs";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
-import { expediteOrgHardDelete, hardDeleteOrgCore, hardDeleteUserCore } from "@/lib/lifecycle";
+import {
+  expediteOrgHardDelete,
+  hardDeleteOrgCore,
+  isScrubbedUserEmail,
+  purgeUserAccount,
+} from "@/lib/lifecycle";
 
 /**
  * Master-admin destructive actions. Every action re-checks the ADMIN_EMAILS
@@ -58,9 +63,18 @@ export async function adminDeleteWorkspace(orgId: string): Promise<ActionResult>
 }
 
 /**
- * Immediate user scrub: cascades any org the user solely owns, removes other
- * memberships, hard-deletes sessions/credentials, anonymizes the user row
- * (Art.17(3) husk — authored content in shared orgs stays org-owned).
+ * Immediate user hard delete: removes the user row from the backend.
+ *
+ * The self-service GDPR flow keeps an anonymized "Deleted user" /
+ * deleted-<id>@deleted.invalid husk (authored content in shared workspaces
+ * keeps a stable author). The admin surface is for cleanup, so it purges the
+ * row for real via purgeUserAccount — including husks left behind by earlier
+ * scrubs. Workspaces the user solely owns are hard-deleted with them; shared
+ * workspaces keep their data, minus this user's membership.
+ *
+ * Guards: cannot delete yourself; cannot delete the last remaining platform
+ * admin (ADMIN_EMAILS); owners of protected showcase/operator workspaces are
+ * refused; the UI requires typing the account email to confirm.
  */
 export async function adminDeleteUser(userId: string): Promise<ActionResult> {
   const actor = await getAdminActor();
@@ -78,6 +92,14 @@ export async function adminDeleteUser(userId: string): Promise<ActionResult> {
     .limit(1);
   if (!target) return { ok: false, error: "User not found." };
 
+  if (isAdminEmail(target.email)) {
+    const users = await db.select({ email: schema.user.email }).from(schema.user);
+    const remainingAdmins = users.filter((u) => isAdminEmail(u.email)).length;
+    if (remainingAdmins <= 1) {
+      return { ok: false, error: "Refusing to delete the last platform admin." };
+    }
+  }
+
   // A user whose sole-owned org is protected would cascade the showcase — block.
   const memberships = await db
     .select({ organizationId: schema.member.organizationId, role: schema.member.role })
@@ -94,12 +116,21 @@ export async function adminDeleteUser(userId: string): Promise<ActionResult> {
   }
 
   try {
-    const result = await hardDeleteUserCore(id, db);
+    const result = await purgeUserAccount(id, db);
     console.info(
-      `[admin] user scrub target=${target.email} by=${actor.email} removedMemberships=${result.removedMemberships}`,
+      `[admin] user purged target=${target.email} by=${actor.email} husk=${result.wasScrubbed} deletedOrgs=${result.deletedOrgSlugs.length} removedMemberships=${result.removedMemberships}`,
     );
     revalidatePath("/admin/directory");
-    return { ok: true, detail: `Account ${target.email} deleted and scrubbed.` };
+    const orgsNote =
+      result.deletedOrgSlugs.length > 0
+        ? ` ${result.deletedOrgSlugs.length} sole-owned workspace${result.deletedOrgSlugs.length === 1 ? "" : "s"} deleted with it.`
+        : "";
+    return {
+      ok: true,
+      detail: isScrubbedUserEmail(target.email)
+        ? `Deleted account ${target.email} removed from the backend.${orgsNote}`
+        : `Account ${target.email} permanently deleted.${orgsNote}`,
+    };
   } catch (err) {
     console.error("[admin] user delete failed", err);
     return { ok: false, error: "Deletion failed — see server logs." };

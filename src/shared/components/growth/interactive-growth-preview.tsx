@@ -184,7 +184,7 @@ export function InteractiveGrowthPreview({ className }: { className?: string }) 
             type="button"
             onClick={runSweep}
             disabled={sweeping}
-            className="group inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground shadow-xs transition-all outline-none hover:-translate-y-px hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-80 motion-reduce:hover:translate-y-0"
+            className="group inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full bg-good px-3 py-1 text-xs font-semibold text-white shadow-xs hover:bg-good/90 dark:text-[#0b1f18] transition-all outline-none hover:-translate-y-px hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-80 motion-reduce:hover:translate-y-0"
           >
             {sweeping ? (
               <Loader2
@@ -227,7 +227,7 @@ export function InteractiveGrowthPreview({ className }: { className?: string }) 
                 className={cn(
                   "inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-xs font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                   active
-                    ? "border-violet bg-violet text-white"
+                    ? "border-violet bg-violet text-white dark:text-[#1d1b33]"
                     : "border-border bg-card text-muted-foreground hover:border-violet/40 hover:text-foreground",
                 )}
               >

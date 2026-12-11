@@ -12,7 +12,7 @@ import { cn } from "@/shared/lib/utils";
  *
  * - Signed in: one coral pill, "Open dashboard" (/app).
  * - Signed out (and while the session is pending): quiet ghost "Sign in"
- *   (/auth/sign-in) + one coral pill "Explore live preview" (/auth/sign-up).
+ *   (/auth/sign-in) + one coral pill "Open live showcase" (/auth/sign-up).
  *
  * `layout="desktop"` renders inline buttons for the top bar; `layout="mobile"`
  * renders the stacked full-width block for the mobile menu.

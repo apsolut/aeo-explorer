@@ -46,6 +46,11 @@ export {
   getUserPendingDeletion,
   hardDeleteUserCore,
   hardDeleteUserIdempotencyKey,
+  isScrubbedUserEmail,
+  type PurgeUserResult,
+  purgeUserAccount,
   requestUserDeletion,
+  SCRUBBED_EMAIL_SUFFIX,
   SoleOwnerError,
+  UserNotFoundError,
 } from "./user-deletion";

@@ -126,7 +126,7 @@ export function DirectoryClient({ orgs, users }: { orgs: OrgRow[]; users: UserRo
                     ? `Delete user "${u.name}"?`
                     : "Delete this user?"
                 }
-                description="Immediate scrub: sole-owned workspaces are cascaded, other memberships removed, sessions and credentials deleted, the account anonymized. This cannot be undone."
+                description="Immediate hard delete: the account is removed from the backend, sole-owned workspaces are deleted with it, other memberships, sessions and credentials are removed. This cannot be undone."
                 confirmationValue={u.email}
                 confirmationLabel="Type the account's email to confirm"
                 matchMode="ci"

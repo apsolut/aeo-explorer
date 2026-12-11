@@ -310,7 +310,7 @@ export default function LandingPage() {
               className="group h-12 rounded-full px-6 text-base transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-10px_color-mix(in_oklch,var(--coral)_70%,transparent)] motion-reduce:hover:translate-y-0"
             >
               <Link href={LIVE_PREVIEW_HREF}>
-                Open live showcase{" "}
+                {LIVE_PREVIEW_LABEL}{" "}
                 <ArrowRight
                   aria-hidden="true"
                   className="transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none"

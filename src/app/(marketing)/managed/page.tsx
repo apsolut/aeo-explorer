@@ -197,7 +197,7 @@ export default function ManagedPage() {
         description="Open the live showcase to explore real, capped AI visibility checks, or self-host the full code from GitHub."
         primary={
           <Button asChild size="lg" className="h-12 rounded-full px-6">
-            <Link href={LIVE_PREVIEW_HREF}>Open live showcase</Link>
+            <Link href={LIVE_PREVIEW_HREF}>{LIVE_PREVIEW_LABEL}</Link>
           </Button>
         }
         tertiary={

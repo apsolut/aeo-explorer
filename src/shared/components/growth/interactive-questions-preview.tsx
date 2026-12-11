@@ -42,7 +42,7 @@ export function InteractiveQuestionsPreview({ className }: { className?: string 
               className={cn(
                 "inline-flex min-h-7 items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 active
-                  ? "border-violet bg-violet text-white"
+                  ? "border-violet bg-violet text-white dark:text-[#1d1b33]"
                   : "border-border bg-background text-muted-foreground hover:border-violet/40 hover:text-foreground",
               )}
             >
@@ -119,7 +119,7 @@ export function InteractiveQuestionsPreview({ className }: { className?: string 
                       {row.engines.map((e) => (
                         <span
                           key={e}
-                          className="inline-flex min-h-6 items-center rounded-full bg-coral-soft px-2 py-0.5 text-xs font-semibold text-foreground"
+                          className="inline-flex min-h-6 items-center rounded-full bg-violet-soft px-2 py-0.5 text-xs font-semibold text-foreground"
                         >
                           {e}
                         </span>
