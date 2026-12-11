@@ -90,13 +90,13 @@ The built-in **Ask AI** chat is off by default, so a hosted instance spends no t
 
 Self-hosted installs are unlimited by default; only the built-in safety caps apply (20 MCP calls per minute per user, 25 questions per workspace, 3 runs per 10 minutes). On a public demo, set `SHOWCASE_LIMITS_ENABLED=true` to tighten them:
 
-| Variable | Default when enabled | What it limits |
-| --- | --- | --- |
-| `SHOWCASE_MCP_RPM` | 10 | MCP tool calls per user per minute |
-| `SHOWCASE_MCP_DAILY_LIMIT` | 200 | MCP tool calls per user per day |
-| `SHOWCASE_MAX_ANSWERS_PER_RESPONSE` | 10 | Rows returned per MCP tool call (a `limit` note is added when cut) |
-| `SHOWCASE_MAX_QUESTIONS_PER_ORG` | 10 | Questions a workspace can track |
-| `SHOWCASE_DAILY_CHECKS_LIMIT` | 20 | Question checks per workspace per day |
+| Variable                            | Default when enabled | What it limits                                                     |
+| ----------------------------------- | -------------------- | ------------------------------------------------------------------ |
+| `SHOWCASE_MCP_RPM`                  | 10                   | MCP tool calls per user per minute                                 |
+| `SHOWCASE_MCP_DAILY_LIMIT`          | 200                  | MCP tool calls per user per day                                    |
+| `SHOWCASE_MAX_ANSWERS_PER_RESPONSE` | 10                   | Rows returned per MCP tool call (a `limit` note is added when cut) |
+| `SHOWCASE_MAX_QUESTIONS_PER_ORG`    | 10                   | Questions a workspace can track                                    |
+| `SHOWCASE_DAILY_CHECKS_LIMIT`       | 20                   | Question checks per workspace per day                              |
 
 Set any number to `0` to switch that one cap off. Workspaces in `DEMO_PROTECTED_ORG_IDS` skip the question and daily-check caps. Limits use the shared Upstash limiter, which is required in production.
 

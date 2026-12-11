@@ -1,5 +1,6 @@
 import { ArrowRight, Check, Plus } from "lucide-react";
 import type { Metadata } from "next";
+import { pageSocial } from "@/lib/config/site";
 import Link from "next/link";
 import { CTASection } from "@/shared/components/marketing";
 import { Badge } from "@/shared/components/ui/badge";
@@ -16,6 +17,12 @@ export const metadata: Metadata = {
   description:
     "AEO Explorer is free and open source (MIT). If you would rather not run it yourself, Seenlark offers a managed cloud or an on-premise install.",
   alternates: { canonical: "/managed" },
+  ...pageSocial({
+    title: "Managed & On-Premise",
+    description:
+      "AEO Explorer is free and open source (MIT). If you would rather not run it yourself, Seenlark offers a managed cloud or an on-premise install.",
+    path: "/managed",
+  }),
 };
 
 /** Canonical Seenlark address (the domain used across Alek's Seenlark workspace). */

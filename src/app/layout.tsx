@@ -3,7 +3,13 @@ import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { cookies, headers } from "next/headers";
 import "server-only";
 
-import { APP_URL } from "@/lib/config/env";
+import {
+  AUTHOR,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TITLE,
+  siteMetadataBase,
+} from "@/lib/config/site";
 import { ThemeProvider } from "@/shared/components/theme/theme-provider";
 import { Toaster } from "@/shared/components/ui/sonner";
 import { DEFAULT_THEME, isTheme, THEME_COOKIE } from "@/shared/lib/themes";
@@ -22,13 +28,30 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: siteMetadataBase(),
   title: {
-    default: "AEO Explorer",
-    template: "%s | AEO Explorer",
+    default: SITE_TITLE,
+    template: `%s · ${SITE_NAME}`,
   },
-  description:
-    "See how often ChatGPT, Perplexity, Gemini, Claude and Grok recommend your brand, who they pick instead, and what to fix next.",
-  metadataBase: new URL(APP_URL),
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  authors: [{ name: AUTHOR.name, url: AUTHOR.url }],
+  creator: AUTHOR.name,
+  publisher: AUTHOR.name,
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "en_US",
+    url: "/",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    creator: AUTHOR.twitter,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export default async function RootLayout({

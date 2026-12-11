@@ -1,11 +1,18 @@
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
+import { pageSocial } from "@/lib/config/site";
 import Link from "next/link";
 import { Eyebrow } from "@/shared/components/marketing";
 
 export const metadata: Metadata = {
   title: "Blog",
   description: "Guides and notes on getting your brand recommended by AI assistants.",
+  alternates: { canonical: "/blog" },
+  ...pageSocial({
+    title: "Blog",
+    description: "Guides and notes on getting your brand recommended by AI assistants.",
+    path: "/blog",
+  }),
 };
 
 /** Minimal content collection: register posts here (newest first). */

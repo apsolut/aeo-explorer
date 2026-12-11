@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { articleSocial, blogPostingJsonLd } from "@/lib/config/site";
 import { Article, DataTable, Faq, faqJsonLd, Section, ShortAnswer } from "../_components/article";
 
+const PUBLISHED = "2026-12-11";
 const SLUG = "what-an-ai-visibility-score-can-and-cannot-tell-you";
 const TITLE = "What an AI visibility score can and cannot tell you";
 const DESCRIPTION =
@@ -10,6 +12,12 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: `/blog/${SLUG}` },
+  ...articleSocial({
+    title: TITLE,
+    description: DESCRIPTION,
+    path: `/blog/${SLUG}`,
+    publishedTime: PUBLISHED,
+  }),
 };
 
 const FAQ = [
@@ -46,6 +54,20 @@ export default function Post() {
         type="application/ld+json"
         // biome-ignore lint/security/noDangerouslySetInnerHtml: static JSON-LD built from constants
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd(FAQ)) }}
+      />
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: static JSON-LD built from constants
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(
+            blogPostingJsonLd({
+              title: TITLE,
+              description: DESCRIPTION,
+              path: `/blog/${SLUG}`,
+              datePublished: PUBLISHED,
+            }),
+          ),
+        }}
       />
       <Article title={TITLE} date="2026-12-11" lede={DESCRIPTION}>
         <ShortAnswer>

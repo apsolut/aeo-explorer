@@ -1,5 +1,6 @@
 import { ArrowRight, BookOpen, Code2, Shield, Sparkles, Terminal } from "lucide-react";
 import type { Metadata } from "next";
+import { pageSocial } from "@/lib/config/site";
 import Link from "next/link";
 
 import { Button } from "@/shared/components/ui/button";
@@ -9,6 +10,13 @@ export const metadata: Metadata = {
   title: "Docs",
   description:
     "How AEO Explorer measures brand visibility in AI answers: what a check runs, how mentions are detected, and how share of voice is calculated.",
+  alternates: { canonical: "/docs" },
+  ...pageSocial({
+    title: "Docs",
+    description:
+      "How AEO Explorer measures brand visibility in AI answers: what a check runs, how mentions are detected, and how share of voice is calculated.",
+    path: "/docs",
+  }),
 };
 
 export default function DocsOverviewPage() {

@@ -9,6 +9,8 @@ import {
   Radio,
   Users,
 } from "lucide-react";
+import type { Metadata } from "next";
+import { pageSocial, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/config/site";
 import Link from "next/link";
 import { ChanceDots } from "@/shared/components/growth/chance-dots";
 import { Delta } from "@/shared/components/growth/delta";
@@ -23,6 +25,16 @@ import {
   LIVE_PREVIEW_LABEL,
 } from "@/lib/config/links";
 import { Button } from "@/shared/components/ui/button";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+  ...pageSocial({
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    path: "/",
+    withSiteSuffix: false,
+  }),
+};
 
 const jsonLd = {
   "@context": "https://schema.org",
