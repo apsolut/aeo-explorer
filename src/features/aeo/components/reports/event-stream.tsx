@@ -92,11 +92,14 @@ export function EventStream({
   basePath,
   filters,
   orgSlug,
+  canRun,
 }: {
   page: ActivityPage;
   basePath: string;
   filters: AnalyticsFilters;
   orgSlug: string;
+  /** aeo:run (owner/admin). Read-only members get no "run a check" link. */
+  canRun: boolean;
 }) {
   const current = filters.type ?? "all";
   const totalPages = Math.max(1, Math.ceil(page.total / page.pageSize));
@@ -125,10 +128,15 @@ export function EventStream({
       <div className="rounded-lg border bg-card text-card-foreground">
         {page.events.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground">
-            No activity of this kind in the window.{" "}
-            <Link href={`${base}/monitor`} className="font-medium text-primary hover:underline">
-              Run a visibility check
-            </Link>
+            No activity of this kind in the window.
+            {canRun ? (
+              <>
+                {" "}
+                <Link href={`${base}/monitor`} className="font-medium text-primary hover:underline">
+                  Run a visibility check
+                </Link>
+              </>
+            ) : null}
           </p>
         ) : (
           <ul className="divide-y" aria-label="Activity events">

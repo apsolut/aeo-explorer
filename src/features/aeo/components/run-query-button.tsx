@@ -28,7 +28,7 @@ export function RunQueryButton({
   queryId: string;
   /** Paused prompts are skipped by the runner — say so instead of no-opping. */
   isActive: boolean;
-  /** Workspace default (Settings → AI Providers); falls back to Short. */
+  /** Workspace default (Settings → AI accounts); falls back to Short. */
   initialStyle?: AnswerStyle;
 }) {
   const router = useRouter();

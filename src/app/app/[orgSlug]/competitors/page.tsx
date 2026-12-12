@@ -3,6 +3,7 @@ import { CompetitorsManager } from "@/features/aeo/components/competitors-manage
 import type { AeoCompetitor } from "@/features/aeo/lib/types";
 import type { RankedMention, VisibilityShareRow } from "@/features/aeo/queries";
 import { getBrandMentions, getVisibilityShare, listAeoCompetitors } from "@/features/aeo/queries";
+import { workspaceCapabilities } from "@/features/aeo/lib/capabilities";
 import { getAppContext } from "@/lib/tenancy";
 import type { ComparisonDatum } from "@/shared/components";
 import {
@@ -33,6 +34,7 @@ export default async function CompetitorsPage({
 }) {
   const { orgSlug } = await params;
   const ctx = await getAppContext(orgSlug);
+  const { canRun } = workspaceCapabilities(ctx);
 
   // Managed competitor records + observed mention analytics (both windows below are labeled).
   const [managedRaw, mentionsRaw, shareRaw] = await Promise.all([
@@ -181,11 +183,17 @@ export default async function CompetitorsPage({
         ) : (
           <EmptyState
             title="No competitor mentions yet"
-            description="Run a check on your questions. Every brand the AI engines name will appear here, ranked."
+            description={
+              canRun
+                ? "Run a check on your questions. Every brand the AI engines name will appear here, ranked."
+                : "Every brand the AI engines name will appear here, ranked, once this workspace has run checks."
+            }
             action={
-              <Button asChild size="sm">
-                <Link href={`/app/${orgSlug}/monitor`}>Go to questions</Link>
-              </Button>
+              canRun ? (
+                <Button asChild size="sm">
+                  <Link href={`/app/${orgSlug}/monitor`}>Go to questions</Link>
+                </Button>
+              ) : undefined
             }
           />
         )}

@@ -59,7 +59,7 @@ describe("keyGateBlockedReason", () => {
 
   it("blocks a sandbox that has no key of its own", async () => {
     const m = await withProtected("org-showcase");
-    expect(m.keyGateBlockedReason("org-visitor", null)).toMatch(/Settings → AI Providers/);
+    expect(m.keyGateBlockedReason("org-visitor", null)).toMatch(/Settings → AI accounts/);
   });
 
   it("lets a sandbox run once it supplies its own key", async () => {

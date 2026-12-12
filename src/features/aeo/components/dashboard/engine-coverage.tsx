@@ -15,12 +15,15 @@ export function EngineCoverage({
   orgSlug,
   hasProviderKey,
   simulatedInWindow,
+  canRun,
 }: {
   models: DashboardSnapshot["models"];
   days: number;
   orgSlug: string;
   hasProviderKey: boolean;
   simulatedInWindow: number;
+  /** aeo:run (owner/admin). Read-only members get no "run a check" link. */
+  canRun: boolean;
 }) {
   const base = `/app/${orgSlug}`;
   const strong = models.filter((m) => m.rate >= 50).length;
@@ -45,10 +48,15 @@ export function EngineCoverage({
       <div className="rounded-lg border bg-card p-4 text-card-foreground">
         {models.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            No engine answers in the last {days} days.{" "}
-            <Link href={`${base}/monitor`} className="font-medium text-primary hover:underline">
-              Run a visibility check
-            </Link>
+            No engine answers in the last {days} days.
+            {canRun ? (
+              <>
+                {" "}
+                <Link href={`${base}/monitor`} className="font-medium text-primary hover:underline">
+                  Run a visibility check
+                </Link>
+              </>
+            ) : null}
           </p>
         ) : (
           <>

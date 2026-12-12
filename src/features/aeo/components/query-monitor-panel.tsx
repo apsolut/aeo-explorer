@@ -117,7 +117,7 @@ export function QueryMonitorPanel({
   canRun?: boolean;
   /** Workspace default scan schedule, shown in the Edit query dialog. */
   workspaceDefaultCadence?: AeoCadence;
-  /** Workspace default answer style (Settings → AI Providers); falls back to Short. */
+  /** Workspace default answer style (Settings → AI accounts); falls back to Short. */
   initialAnswerStyle?: AnswerStyle;
 }) {
   const router = useRouter();

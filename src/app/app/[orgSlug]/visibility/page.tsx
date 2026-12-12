@@ -22,6 +22,7 @@ import {
   getVisibilityFacets,
 } from "@/features/aeo/report-queries";
 import { isProtectedOrg } from "@/lib/config/protected-orgs";
+import { workspaceCapabilities } from "@/features/aeo/lib/capabilities";
 import { can, getAppContext } from "@/lib/tenancy";
 import {
   ChartFrame,
@@ -72,6 +73,7 @@ export default async function VisibilityPage({
   const base = `/app/${orgSlug}`;
   const self = `${base}/visibility`;
   const voice = brandVoiceCopy(ctx.org.brandVoice);
+  const { canRun } = workspaceCapabilities(ctx);
   // Archive links mirror the archive route's own gate: owner/admin, and on the
   // protected showcase org owner only (visitor chat/usage data lives there).
   const canExportArchive =
@@ -130,7 +132,9 @@ export default async function VisibilityPage({
   const windowEmptyAction =
     range.key !== "90d"
       ? { label: "View 90 days", href: `${self}?range=90d` }
-      : { label: "Open Monitor", href: `${base}/monitor` };
+      : canRun
+        ? { label: "Open Monitor", href: `${base}/monitor` }
+        : undefined;
 
   return (
     <div className="flex w-full max-w-6xl flex-col gap-8">
@@ -295,6 +299,7 @@ export default async function VisibilityPage({
           rangeKey={range.key}
           voice={voice}
           canExportArchive={canExportArchive}
+          canRun={canRun}
         />
       </ErrorBoundary>
 
@@ -305,6 +310,7 @@ export default async function VisibilityPage({
           orgSlug={orgSlug}
           hasProviderKey={quality.hasProviderKey}
           simulatedInWindow={snapshot.simulatedInWindow}
+          canRun={canRun}
         />
       </ErrorBoundary>
 
@@ -313,7 +319,13 @@ export default async function VisibilityPage({
       </ErrorBoundary>
 
       <ErrorBoundary>
-        <CitedSources sources={sources} days={range.days} orgSlug={orgSlug} rangeKey={range.key} />
+        <CitedSources
+          sources={sources}
+          days={range.days}
+          orgSlug={orgSlug}
+          rangeKey={range.key}
+          canRun={canRun}
+        />
       </ErrorBoundary>
 
       <ErrorBoundary>

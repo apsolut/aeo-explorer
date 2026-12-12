@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { type ActionRecommendation, getActionRecommendations } from "@/features/aeo/queries";
+import { workspaceCapabilities } from "@/features/aeo/lib/capabilities";
 import { getAppContext } from "@/lib/tenancy";
 import { EmptyState, ErrorBoundary, PageHeader } from "@/shared/components";
 import { Button } from "@/shared/components/ui/button";
@@ -28,6 +29,7 @@ export default async function ActionPlansPage({
 }) {
   const { orgSlug } = await params;
   const ctx = await getAppContext(orgSlug);
+  const { canRun } = workspaceCapabilities(ctx);
 
   const recs = await getActionRecommendations(ctx).catch(() => []);
 
@@ -87,11 +89,17 @@ export default async function ActionPlansPage({
         ) : (
           <EmptyState
             title="No next steps yet"
-            description="Run a check on your questions. We turn the results into a short list of things to do."
+            description={
+              canRun
+                ? "Run a check on your questions. We turn the results into a short list of things to do."
+                : "Once this workspace has run checks, we turn the results into a short list of things to do."
+            }
             action={
-              <Button asChild size="sm">
-                <Link href={`/app/${orgSlug}/monitor`}>Go to questions</Link>
-              </Button>
+              canRun ? (
+                <Button asChild size="sm">
+                  <Link href={`/app/${orgSlug}/monitor`}>Go to questions</Link>
+                </Button>
+              ) : undefined
             }
           />
         )}

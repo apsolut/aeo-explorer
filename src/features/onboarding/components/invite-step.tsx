@@ -72,12 +72,12 @@ export function InviteStep({
           const invalid = trimmed.length > 0 && !isValidEmail(row.email);
           const rowKey = row.email ? `invite-${row.email}` : `invite-${i}`;
           return (
-            <div key={rowKey} className="flex items-center gap-2">
+            <div key={rowKey} className="flex flex-wrap items-center gap-2">
               <Input
                 type="email"
                 value={row.email}
                 placeholder="teammate@company.com"
-                className={`flex-1 ${invalid ? "border-destructive focus-visible:ring-destructive" : ""}`}
+                className={`min-w-0 basis-full sm:flex-1 sm:basis-0 ${invalid ? "border-destructive focus-visible:ring-destructive" : ""}`}
                 aria-label={`Email address ${i + 1}`}
                 aria-invalid={invalid || undefined}
                 onChange={(e) => update(i, { email: e.target.value })}
@@ -125,28 +125,32 @@ export function InviteStep({
         ) : null}
       </div>
 
-      <div className="flex gap-2 pt-2">
-        <Button type="button" variant="ghost" onClick={onBack} disabled={pending}>
-          <ArrowLeft className="mr-1 size-4" /> Back
-        </Button>
+      {/* One clear primary action on its own full-width row; the two quieter
+          actions share the row below and wrap if the screen is too narrow. */}
+      <div className="flex flex-col gap-3 pt-2" data-testid="onboarding-actions">
         <Button
           onClick={handleFinish}
           disabled={pending}
-          className="flex-1 sm:flex-none"
+          size="lg"
+          className="w-full"
           data-testid="onboarding-finish"
         >
           {pending ? "Saving…" : "Finish & Go to App"}
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => onFinish([])}
-          disabled={pending}
-          className="sm:flex-none"
-          data-testid="onboarding-skip-invites"
-        >
-          Skip for now
-        </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button type="button" variant="ghost" onClick={onBack} disabled={pending}>
+            <ArrowLeft className="mr-1 size-4" /> Back
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onFinish([])}
+            disabled={pending}
+            data-testid="onboarding-skip-invites"
+          >
+            Skip for now
+          </Button>
+        </div>
       </div>
       <p className="text-xs text-muted-foreground">
         Invites are sent by email (best-effort). Teammates join after accepting. You can invite more

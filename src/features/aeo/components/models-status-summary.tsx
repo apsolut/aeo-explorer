@@ -14,8 +14,11 @@ import { cn } from "@/shared/lib/utils";
 export function ModelsStatusSummary({
   orgSlug,
   modelStats,
+  canRun,
 }: {
   orgSlug: string;
+  /** aeo:run (owner/admin). Read-only members get no "go run something" button. */
+  canRun: boolean;
   /** From getModelsSummary: {model, visibility: mention-rate %, count?}[] — all-time aggregate. */
   modelStats?: ModelSummaryItem[];
 }) {
@@ -24,12 +27,18 @@ export function ModelsStatusSummary({
   if (stats.length === 0) {
     return (
       <EmptyState
-        title="Add your first query"
-        description="Model-by-model visibility appears here after you run your queries in Monitor."
+        title={canRun ? "Add your first query" : "No model results yet"}
+        description={
+          canRun
+            ? "Model-by-model visibility appears here after you run your queries in Monitor."
+            : "Model-by-model visibility appears here once this workspace has run checks."
+        }
         action={
-          <Button asChild size="sm">
-            <Link href={`/app/${orgSlug}/monitor`}>Go to Monitor</Link>
-          </Button>
+          canRun ? (
+            <Button asChild size="sm">
+              <Link href={`/app/${orgSlug}/monitor`}>Go to Monitor</Link>
+            </Button>
+          ) : undefined
         }
       />
     );

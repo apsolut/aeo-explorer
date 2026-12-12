@@ -102,10 +102,13 @@ export function SourcesEmpty({
   mentionCount,
   orgSlug,
   days,
+  canRun,
 }: {
   mentionCount: number;
   orgSlug: string;
   days: number;
+  /** aeo:run (owner/admin). Read-only members never see a "Run a check" link. */
+  canRun: boolean;
 }) {
   return (
     <div className="flex flex-col gap-4 rounded-[18px] border border-dashed bg-card p-6 sm:flex-row sm:items-start sm:p-7">
@@ -123,17 +126,19 @@ export function SourcesEmpty({
         </p>
         <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           <Link
-            href={`/app/${orgSlug}/settings/ai-models`}
+            href={canRun ? `/app/${orgSlug}/settings/ai-models` : `/app/${orgSlug}/models`}
             className="font-semibold text-primary hover:underline"
           >
             Check which engines are on →
           </Link>
-          <Link
-            href={`/app/${orgSlug}/monitor`}
-            className="font-semibold text-primary hover:underline"
-          >
-            Run a check now →
-          </Link>
+          {canRun ? (
+            <Link
+              href={`/app/${orgSlug}/monitor`}
+              className="font-semibold text-primary hover:underline"
+            >
+              Run a check now →
+            </Link>
+          ) : null}
         </p>
       </div>
     </div>

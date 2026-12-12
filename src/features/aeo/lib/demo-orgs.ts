@@ -62,7 +62,7 @@ export function keyGateBlockedReason(
   // to the clearly-labeled simulator and costs nothing. Blocking here would
   // only break local development and the test suite.
   if (!platformHasEnvKeys()) return null;
-  return "Add your own AI provider key in Settings → AI Providers to run checks in this workspace.";
+  return "Add your own AI provider key in Settings → AI accounts to run checks in this workspace.";
 }
 
 /** Whether the deployment itself holds any provider credential worth guarding. */

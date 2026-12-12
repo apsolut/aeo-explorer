@@ -5,6 +5,11 @@ import {
   listAeoCompetitors,
   type MonitorOverview,
 } from "@/features/aeo/queries";
+import { workspaceCapabilities } from "@/features/aeo/lib/capabilities";
+import {
+  pickShowcaseWorkspace,
+  type ShowcaseWorkspace,
+} from "@/features/aeo/lib/showcase-workspace";
 import type { GettingStartedStep } from "@/features/onboarding/components/getting-started";
 import { GettingStartedCard } from "@/features/onboarding/components/getting-started-card";
 import { env } from "@/lib/config/env";
@@ -19,17 +24,27 @@ import { listUserOrganizations } from "@/lib/tenancy";
  * account created before auto-join was configured. When guest-read ships,
  * this gate widens to "showcase configured" and nothing else changes here.
  */
+export async function findShowcaseWorkspace(ctx: AppContext): Promise<ShowcaseWorkspace | null> {
+  if (!env.DEMO_SHOWCASE_ORG_ID) return null;
+  try {
+    return pickShowcaseWorkspace({
+      showcaseOrgId: env.DEMO_SHOWCASE_ORG_ID,
+      currentOrgId: ctx.org.id,
+      orgs: await listUserOrganizations(ctx.user.id),
+    });
+  } catch {
+    return null;
+  }
+}
+
 export async function showcaseDemoLink(
   ctx: AppContext,
 ): Promise<{ href: string; label: string; description: string } | null> {
-  const showcaseId = env.DEMO_SHOWCASE_ORG_ID;
-  if (!showcaseId || ctx.org.id === showcaseId) return null;
   try {
-    const orgs = await listUserOrganizations(ctx.user.id);
-    const showcase = orgs.find((o) => o.id === showcaseId);
+    const showcase = await findShowcaseWorkspace(ctx);
     if (!showcase) return null;
     return {
-      href: `/app/${showcase.slug}`,
+      href: showcase.href,
       label: "See the full live demo",
       description: "A live example workspace, checked daily. You can look but not change anything.",
     };
@@ -67,6 +82,10 @@ export async function AeoGettingStarted({
     missingProxy?: number;
   };
 }) {
+  // The checklist is setup work (connect keys, add questions, run checks). A
+  // read-only member (showcase visitor, non-admin teammate) cannot do any of it.
+  if (!workspaceCapabilities(ctx).canRun) return null;
+
   // Prefer server data passed from page (via fetchDashboardOverview which does real parallel getAeoProgress + getMonitorOverview + getOwnedVsMissingStats).
   // Only fetch inside on absence (resilience / direct use).
   const prog = progress

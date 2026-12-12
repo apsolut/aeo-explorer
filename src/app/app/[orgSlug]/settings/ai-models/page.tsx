@@ -26,7 +26,7 @@ export default async function AiModelsSettingsPage({
   if (!can(ctx.member.role, "aeo:manage-keys")) {
     return (
       <section className="flex flex-col gap-2">
-        <SectionHeading title="AI providers" />
+        <SectionHeading title="AI accounts" />
         <p className="text-sm text-muted-foreground">
           Only owners and admins can view or change this workspace&apos;s AI provider keys. You can
           still add brands and prompts, and explore every report.
@@ -46,7 +46,7 @@ export default async function AiModelsSettingsPage({
   return (
     <div className="space-y-6">
       <SectionHeading
-        title="AI Providers"
+        title="AI accounts"
         description="Choose which AI models answer your visibility checks and connect your own provider API keys (BYOK)."
         action={
           <Button asChild size="sm" variant="outline" data-testid="models-view-visibility">

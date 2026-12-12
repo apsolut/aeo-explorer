@@ -17,6 +17,7 @@ export function TopicBreakdown({
   rangeKey,
   voice,
   canExportArchive = false,
+  canRun,
 }: {
   rows: TopicRow[];
   days: number;
@@ -25,6 +26,8 @@ export function TopicBreakdown({
   voice: BrandVoiceCopy;
   /** Owner/admin only: renders the per-topic archive (zip) links. */
   canExportArchive?: boolean;
+  /** aeo:run (owner/admin). Read-only members get no link to the editor. */
+  canRun: boolean;
 }) {
   const base = `/app/${orgSlug}`;
   // The breakdown labels topic-less prompts "Untagged"; the archive route's
@@ -41,10 +44,16 @@ export function TopicBreakdown({
       <div className="rounded-lg border bg-card p-4 text-card-foreground">
         {rows.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            No topics yet — add a topic to your prompts in{" "}
-            <Link href={`${base}/monitor`} className="font-medium text-primary hover:underline">
-              Monitor
-            </Link>
+            No topics yet
+            {canRun ? (
+              <>
+                {" "}
+                — add a topic to your prompts in{" "}
+                <Link href={`${base}/monitor`} className="font-medium text-primary hover:underline">
+                  Monitor
+                </Link>
+              </>
+            ) : null}
             .
           </p>
         ) : (

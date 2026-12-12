@@ -1,5 +1,5 @@
 import { ConnectedAgents } from "@/features/settings/components/connected-agents";
-import { listUserOauthClients } from "@/lib/auth/oauth-grants";
+import { loadUserOauthClients } from "@/lib/auth/oauth-grants";
 import { env } from "@/lib/config/env";
 import { getAppContext } from "@/lib/tenancy";
 import { SectionHeading } from "@/shared/components";
@@ -61,7 +61,7 @@ export default async function AgentsSettingsPage({
     "http://localhost:5173"
   ).replace(/\/$/, "");
   const mcpUrl = `${baseUrl}/api/mcp`;
-  const clients = await listUserOauthClients(ctx.user.id);
+  const connected = await loadUserOauthClients(ctx.user.id);
 
   return (
     <div className="flex flex-col gap-10">
@@ -98,7 +98,19 @@ export default async function AgentsSettingsPage({
         <p className="text-sm text-muted-foreground">
           Revoke a client to invalidate its access and refresh tokens immediately.
         </p>
-        <ConnectedAgents orgSlug={ctx.org.slug} clients={clients} />
+        {connected.ok ? (
+          <ConnectedAgents orgSlug={ctx.org.slug} clients={connected.clients} />
+        ) : (
+          <p
+            role="status"
+            data-testid="connected-agents-unavailable"
+            className="rounded-lg border bg-card px-4 py-3 text-sm text-muted-foreground"
+          >
+            The list of connected agents could not be loaded right now. Your setup snippets above
+            still work. Please try again in a minute; if this keeps happening, ask the operator to
+            apply the latest database migration.
+          </p>
+        )}
       </section>
 
       <section className="flex flex-col gap-3">
