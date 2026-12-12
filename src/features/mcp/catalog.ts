@@ -15,6 +15,12 @@ export type McpToolDoc = {
   summary: string;
   /** Inputs, as the route's zod schema defines them. */
   inputs: string[];
+  /**
+   * true = reads workspace data, so it counts as a "question" against the MCP
+   * fair-usage cap (4 per 7 days on the live showcase). list_workspaces is
+   * discovery only and does not. catalog.test.ts checks the route agrees.
+   */
+  countsAsQuestion: boolean;
 };
 
 export const MCP_TOOLS: readonly McpToolDoc[] = [
@@ -24,6 +30,7 @@ export const MCP_TOOLS: readonly McpToolDoc[] = [
       "List the AEO Explorer workspaces the authenticated user belongs to. Use a workspace slug with the other tools.",
     summary: "Your workspaces, your role in each, and the slug to pass to the other tools.",
     inputs: ["none (up to 50 workspaces)"],
+    countsAsQuestion: false,
   },
   {
     name: "visibility_overview",
@@ -32,6 +39,7 @@ export const MCP_TOOLS: readonly McpToolDoc[] = [
     summary:
       "How many questions you track, how often each brand shows up in AI answers, and when the last check ran.",
     inputs: ["workspace (slug)"],
+    countsAsQuestion: true,
   },
   {
     name: "brand_mentions",
@@ -39,6 +47,7 @@ export const MCP_TOOLS: readonly McpToolDoc[] = [
       "Ranked brand/competitor mentions across AI answers in a workspace over the last N days (default 30). Read-only.",
     summary: "You and your competitors, ranked by how often AI answers mention them.",
     inputs: ["workspace (slug)", "days (1–90, default 30)"],
+    countsAsQuestion: true,
   },
   {
     name: "recent_citations",
@@ -46,6 +55,7 @@ export const MCP_TOOLS: readonly McpToolDoc[] = [
       "Most recent sources cited by AI models when answering this workspace's monitored queries. Read-only, capped at 20.",
     summary: "The latest sources AI engines cited when answering your questions.",
     inputs: ["workspace (slug)", "limit (1–20, default 10)"],
+    countsAsQuestion: true,
   },
 ] as const;
 

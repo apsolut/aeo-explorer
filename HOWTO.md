@@ -188,6 +188,7 @@ Design source of truth: `docs/design/DESIGN-SYSTEM.md` and `docs/design/tokens.j
 - **BYOK:** never route customer scans through a platform key by default; never log or return stored API keys.
 - **Open-core boundary:** no Stripe, paywalls, plan gating or license checks in this repo.
 - **Showcase limits** stay behind `SHOWCASE_LIMITS_ENABLED` (off by default).
+- **MCP fair usage and demo caps** (showcase only): 4 questions per 7 days per account and per hashed IP, then a 7-day block; site-wide daily caps of 60 MCP calls and 20 new connections; 3 connection attempts per IP per day. Code: `src/lib/showcase/limits.ts` (config), `enforce.ts` (checks), `fair-usage-store.ts` (atomic Upstash Lua counter, memory fallback in dev), `src/proxy.ts` (OAuth connection caps), `src/app/api/[transport]/route.ts` (tool gates). A new MCP tool that reads workspace data must go through `orgContextFor` and be marked `countsAsQuestion: true` in `src/features/mcp/catalog.ts` (a test enforces it). Never log raw IPs; use `hashClientIp`.
 - **Fictional data only** in previews, screenshots and tests: the Northwind Analytics workspace and similar invented brands. Never commit real customer data or secrets.
 - **CTA labels:** signed-out showcase CTAs say "Open live showcase"; "Open dashboard" is only for signed-in users.
 - **Metadata:** public pages export `metadata` with a canonical path and `pageSocial({ title, description, path })`; add new public pages to `src/app/sitemap.ts`.

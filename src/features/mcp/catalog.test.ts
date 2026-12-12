@@ -26,6 +26,48 @@ describe("MCP tool catalog matches the real MCP route", () => {
     expect(routeSource.match(/capRows\(/g)?.length).toBe(MCP_TOOLS.length);
   });
 
+  it("fair usage: exactly the data tools count as questions, via orgContextFor", () => {
+    const questionTools = MCP_TOOLS.filter((t) => t.countsAsQuestion).map((t) => t.name);
+    expect(questionTools.sort()).toEqual([
+      "brand_mentions",
+      "recent_citations",
+      "visibility_overview",
+    ]);
+    // Each question tool resolves its workspace through orgContextFor ...
+    expect(routeSource.match(/await orgContextFor\(userId, ipHash, workspace\)/g)?.length).toBe(
+      questionTools.length,
+    );
+    // ... which gates on the fair-usage check before touching the database.
+    const gate = routeSource.slice(routeSource.indexOf("async function orgContextFor"));
+    expect(gate.indexOf("await askQuestion(userId, ipHash)")).toBeGreaterThan(-1);
+    expect(gate.indexOf("await askQuestion(userId, ipHash)")).toBeLessThan(
+      gate.indexOf("resolveAppContext("),
+    );
+    // list_workspaces never goes through orgContextFor.
+    const listBlock = routeSource.slice(
+      routeSource.indexOf('"list_workspaces"'),
+      routeSource.indexOf('"visibility_overview"'),
+    );
+    expect(listBlock).not.toContain("orgContextFor");
+  });
+
+  it("showcase-wide daily call cap guards list_workspaces and every question tool", () => {
+    expect(routeSource.match(/await globalGate\(\)/g)?.length).toBe(2); // list_workspaces + orgContextFor
+    const listBlock = routeSource.slice(
+      routeSource.indexOf('"list_workspaces"'),
+      routeSource.indexOf('"visibility_overview"'),
+    );
+    expect(listBlock).toContain("await globalGate()");
+    const gate = routeSource.slice(routeSource.indexOf("async function orgContextFor"));
+    expect(gate.indexOf("await globalGate()")).toBeGreaterThan(gate.indexOf("await askQuestion("));
+  });
+
+  it("every MCP HTTP request passes the per-IP burst check before auth", () => {
+    const wrapper = routeSource.slice(routeSource.indexOf("function withKillSwitch"));
+    expect(wrapper.indexOf("checkMcpIpBurst(")).toBeGreaterThan(-1);
+    expect(wrapper.indexOf("checkMcpIpBurst(")).toBeLessThan(wrapper.indexOf("inner(req)"));
+  });
+
   it("builds setup snippets for the endpoint", () => {
     const url = `https://example.test${MCP_ENDPOINT_PATH}`;
     const s = mcpSnippets(url);

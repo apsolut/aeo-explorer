@@ -10,7 +10,13 @@ import { isMcpDisabled } from "@/lib/auth/oauth-resume";
 import { APP_VERSION } from "@/lib/config/version";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
-import { checkMcpQuota } from "@/lib/showcase/enforce";
+import {
+  checkMcpFairUsage,
+  checkMcpGlobalCalls,
+  checkMcpIpBurst,
+  checkMcpQuota,
+} from "@/lib/showcase/enforce";
+import { hashClientIp } from "@/lib/security/ip-hash";
 import { capRows, getShowcaseLimits } from "@/lib/showcase/limits";
 import { resolveAppContext } from "@/lib/tenancy/context";
 import {
@@ -33,6 +39,14 @@ import {
  *  - public showcase (SHOWCASE_LIMITS_ENABLED=true): tighter per-minute and
  *    per-day call caps plus a row cap per tool call, with a `limit` note in
  *    the payload when rows were dropped (src/lib/showcase/limits.ts)
+ *  - fair usage: every tool that reads workspace data is a "question"; the
+ *    showcase allows 4 per 7 days per user AND per hashed IP, then blocks for
+ *    7 days (checkMcpFairUsage; list_workspaces is discovery, not a question)
+ *  - demo caps (showcase only): a site-wide daily cap on tool calls across all
+ *    visitors (checkMcpGlobalCalls, default 60/day); connection-flow caps live
+ *    in src/proxy.ts (checkMcpConnectionCap)
+ *  - burst: every MCP HTTP request (initialize, tools/list, probes) is capped
+ *    per hashed IP before auth (checkMcpIpBurst)
  */
 
 export const maxDuration = 55;
@@ -46,14 +60,31 @@ async function throttle(userId: string): Promise<void> {
   if (refused) throw new McpToolError(refused);
 }
 
+/** Site-wide daily call cap (showcase). Only reached by calls that passed every per-caller check. */
+async function globalGate(): Promise<void> {
+  const refused = await checkMcpGlobalCalls();
+  if (refused) throw new McpToolError(refused);
+}
+
 /** Row cap per tool call (null = no showcase cap). */
 function maxRows(): number | null {
   return getShowcaseLimits().maxAnswersPerResponse;
 }
 
-/** Uniform per-user throttle + tenancy resolution for org-scoped tools. */
-async function orgContextFor(userId: string, workspace: string) {
+/**
+ * Fair-usage "question" gate (see checkMcpFairUsage). Counted before any
+ * workspace lookup so probing unknown slugs also uses up the allowance.
+ */
+async function askQuestion(userId: string, ipHash: string | null): Promise<void> {
+  const refused = await checkMcpFairUsage(userId, ipHash);
+  if (refused) throw new McpToolError(refused);
+}
+
+/** Uniform per-user throttle + fair-usage + tenancy resolution for org-scoped tools. */
+async function orgContextFor(userId: string, ipHash: string | null, workspace: string) {
   await throttle(userId);
+  await askQuestion(userId, ipHash);
+  await globalGate();
 
   const [userRow] = await db
     .select({ id: schema.user.id, email: schema.user.email, name: schema.user.name })
@@ -95,6 +126,8 @@ const handler = requireMcpAuth(
     if (!userId) {
       return new Response("Unauthorized", { status: 401 });
     }
+    // Keyed hash of the caller's IP (never the raw address) for the fair-usage cap.
+    const ipHash = await hashClientIp(req.headers);
 
     return createMcpHandler(
       (server) => {
@@ -107,6 +140,7 @@ const handler = requireMcpAuth(
           async () => {
             try {
               await throttle(userId);
+              await globalGate();
               const rows = await db
                 .select({
                   slug: schema.organization.slug,
@@ -142,7 +176,7 @@ const handler = requireMcpAuth(
           },
           async ({ workspace }) => {
             try {
-              const ctx = await orgContextFor(userId, workspace);
+              const ctx = await orgContextFor(userId, ipHash, workspace);
               const [overview, share] = await Promise.all([
                 getMonitorOverview(ctx),
                 getVisibilityShare(ctx),
@@ -178,7 +212,7 @@ const handler = requireMcpAuth(
           },
           async ({ workspace, days }) => {
             try {
-              const ctx = await orgContextFor(userId, workspace);
+              const ctx = await orgContextFor(userId, ipHash, workspace);
               const mentions = await getBrandMentions(ctx, days ?? 30);
               const capped = capRows(mentions, maxRows());
               return jsonContent({
@@ -205,7 +239,7 @@ const handler = requireMcpAuth(
           },
           async ({ workspace, limit }) => {
             try {
-              const ctx = await orgContextFor(userId, workspace);
+              const ctx = await orgContextFor(userId, ipHash, workspace);
               const citations = await listRecentCitations(ctx, Math.min(limit ?? 10, 20));
               const capped = capRows(citations, maxRows());
               return jsonContent({
@@ -230,9 +264,33 @@ const handler = requireMcpAuth(
   { resource: mcpResourceUrl() },
 );
 
+/** JSON-RPC shaped refusal so MCP clients can show the message. */
+function refusal(status: number, message: string, retryAfterSec?: number) {
+  return new Response(
+    JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message }, id: null }),
+    {
+      status,
+      headers: {
+        "Content-Type": "application/json",
+        ...(retryAfterSec ? { "Retry-After": String(retryAfterSec) } : {}),
+      },
+    },
+  );
+}
+
 function withKillSwitch(inner: typeof handler) {
-  return (req: Request) => {
+  return async (req: Request) => {
     if (isMcpDisabled()) return new Response("MCP disabled", { status: 503 });
+    // Burst protection for every MCP request (also initialize / tools/list /
+    // unauthenticated probes), per hashed IP, before any auth or DB work.
+    try {
+      const burst = await checkMcpIpBurst(await hashClientIp(req.headers));
+      if (burst) return refusal(429, burst.message, burst.retryAfterSec);
+    } catch (err) {
+      // Limiter misconfigured or down in production: fail closed.
+      console.error("[mcp] burst limiter unavailable", err);
+      return refusal(503, "MCP is temporarily unavailable. Try again later.", 60);
+    }
     return inner(req);
   };
 }

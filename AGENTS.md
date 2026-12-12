@@ -75,7 +75,9 @@ docs/design/DESIGN-SYSTEM.md  Design source of truth (tokens in docs/design/toke
 - **MIT open-core boundaries:** no Stripe, paywalls, plan gating or license checks in this repo.
   Managed / on-premise offerings live outside it (see `/managed`).
 - **Showcase limits** are env-driven (`SHOWCASE_LIMITS_ENABLED`, off by default) so self-hosters are
-  unlimited. Keep new limits behind the same flag.
+  unlimited. Keep new limits behind the same flag. MCP fair usage (4 questions per 7 days per account
+  and hashed IP) and the site-wide daily MCP caps live in `src/lib/showcase/` and `src/proxy.ts`;
+  see HOWTO.md.
 - **Schedules:** query cadences are `manual`, `hourly`, `daily`, `weekly`, `monthly`
   (`AEO_CADENCES` in `src/features/aeo/lib/constants.ts`). Recommended cadence: not every day,
   minimum every 3 days, weekly is best.

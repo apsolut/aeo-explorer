@@ -20,17 +20,97 @@ export const BUILT_IN_LIMITS = {
 /** Defaults used when SHOWCASE_LIMITS_ENABLED=true and a number is unset. */
 export const SHOWCASE_DEFAULTS = {
   mcpRpm: 10,
-  mcpDailyLimit: 200,
+  mcpDailyLimit: 50,
+  /** Site-wide MCP tool calls per day across ALL visitors (demo-abuse backstop). */
+  mcpGlobalDaily: 60,
+  /** New MCP connections per IP per day (client registration, authorize, code exchange). */
+  mcpConnectIpDaily: 3,
+  /** New MCP connections site-wide per day (registrations; code exchanges counted separately). */
+  mcpConnectGlobalDaily: 20,
   maxAnswersPerResponse: 10,
   maxQuestionsPerOrg: 10,
   dailyChecksLimit: 20,
 } as const;
+
+/**
+ * MCP fair-usage defaults (live showcase). A visitor may ask a handful of
+ * questions through MCP per window; the next attempt blocks them (and their
+ * IP) for the whole window. See ./fair-usage.ts and ./enforce.ts.
+ */
+export const MCP_FAIR_USAGE_DEFAULTS = {
+  maxQuestions: 4,
+  windowDays: 7,
+  /** Showcase only: all MCP HTTP requests per IP per minute / per hour. */
+  ipRpm: 30,
+  ipHourly: 300,
+} as const;
+
+/** Built-in per-IP MCP request cap on every install (all MCP HTTP requests). */
+export const BUILT_IN_MCP_IP_RPM = 60;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export type McpFairUsage = {
+  /** false = no fair-usage cap (self-host default). */
+  enabled: boolean;
+  maxQuestions: number;
+  windowMs: number;
+  /** null = no cap. */
+  ipRpm: number | null;
+  ipHourly: number | null;
+};
+
+/**
+ * MCP fair-usage cap + abuse protection.
+ *  - SHOWCASE_LIMITS_ENABLED=true: on by default, 4 questions per 7 days.
+ *  - Self-host (flag off): off, unless MCP_FAIR_USAGE_MAX_QUESTIONS is set > 0.
+ *  - MCP_FAIR_USAGE_MAX_QUESTIONS=0 switches it off even on the showcase.
+ *  - MCP_FAIR_USAGE_WINDOW_DAYS sets the window (and the block length).
+ */
+export function getMcpFairUsage(source: EnvSource = process.env): McpFairUsage {
+  const showcase = envFlag(source.SHOWCASE_LIMITS_ENABLED);
+  const rawMax = (source.MCP_FAIR_USAGE_MAX_QUESTIONS ?? "").trim();
+  const explicit = rawMax !== "" && Number.isFinite(Number(rawMax)) && Number(rawMax) >= 0;
+  const max = explicit
+    ? Math.floor(Number(rawMax))
+    : showcase
+      ? MCP_FAIR_USAGE_DEFAULTS.maxQuestions
+      : 0;
+  const rawDays = Number((source.MCP_FAIR_USAGE_WINDOW_DAYS ?? "").trim());
+  const days =
+    Number.isFinite(rawDays) && rawDays > 0 ? rawDays : MCP_FAIR_USAGE_DEFAULTS.windowDays;
+  return {
+    enabled: max > 0,
+    maxQuestions: max > 0 ? max : MCP_FAIR_USAGE_DEFAULTS.maxQuestions,
+    windowMs: Math.round(days * DAY_MS),
+    ipRpm: showcase ? parseCap(source.SHOWCASE_MCP_IP_RPM, MCP_FAIR_USAGE_DEFAULTS.ipRpm) : null,
+    ipHourly: showcase
+      ? parseCap(source.SHOWCASE_MCP_IP_HOURLY, MCP_FAIR_USAGE_DEFAULTS.ipHourly)
+      : null,
+  };
+}
+
+/** Effective per-IP MCP requests per minute: the tighter of built-in and showcase caps. */
+export function effectiveMcpIpRpm(fu: McpFairUsage): number {
+  return fu.ipRpm === null ? BUILT_IN_MCP_IP_RPM : Math.min(BUILT_IN_MCP_IP_RPM, fu.ipRpm);
+}
+
+/** "7 days", "1 day", "36 hours" for messages and docs. */
+export function formatWindow(windowMs: number): string {
+  const days = windowMs / DAY_MS;
+  if (Number.isInteger(days)) return days === 1 ? "1 day" : `${days} days`;
+  const hours = Math.round(windowMs / 3_600_000);
+  return hours === 1 ? "1 hour" : `${hours} hours`;
+}
 
 export type ShowcaseLimits = {
   enabled: boolean;
   /** null = no showcase cap (built-in caps still apply). */
   mcpRpm: number | null;
   mcpDailyLimit: number | null;
+  mcpGlobalDaily: number | null;
+  mcpConnectIpDaily: number | null;
+  mcpConnectGlobalDaily: number | null;
   maxAnswersPerResponse: number | null;
   maxQuestionsPerOrg: number | null;
   dailyChecksLimit: number | null;
@@ -53,6 +133,9 @@ export function getShowcaseLimits(source: EnvSource = process.env): ShowcaseLimi
       enabled: false,
       mcpRpm: null,
       mcpDailyLimit: null,
+      mcpGlobalDaily: null,
+      mcpConnectIpDaily: null,
+      mcpConnectGlobalDaily: null,
       maxAnswersPerResponse: null,
       maxQuestionsPerOrg: null,
       dailyChecksLimit: null,
@@ -62,6 +145,15 @@ export function getShowcaseLimits(source: EnvSource = process.env): ShowcaseLimi
     enabled: true,
     mcpRpm: parseCap(source.SHOWCASE_MCP_RPM, SHOWCASE_DEFAULTS.mcpRpm),
     mcpDailyLimit: parseCap(source.SHOWCASE_MCP_DAILY_LIMIT, SHOWCASE_DEFAULTS.mcpDailyLimit),
+    mcpGlobalDaily: parseCap(source.SHOWCASE_MCP_GLOBAL_DAILY, SHOWCASE_DEFAULTS.mcpGlobalDaily),
+    mcpConnectIpDaily: parseCap(
+      source.SHOWCASE_MCP_CONNECT_IP_DAILY,
+      SHOWCASE_DEFAULTS.mcpConnectIpDaily,
+    ),
+    mcpConnectGlobalDaily: parseCap(
+      source.SHOWCASE_MCP_CONNECT_GLOBAL_DAILY,
+      SHOWCASE_DEFAULTS.mcpConnectGlobalDaily,
+    ),
     maxAnswersPerResponse: parseCap(
       source.SHOWCASE_MAX_ANSWERS_PER_RESPONSE,
       SHOWCASE_DEFAULTS.maxAnswersPerResponse,

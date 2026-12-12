@@ -5,7 +5,13 @@ import { McpSetupTabs } from "@/features/mcp/components/setup-tabs";
 import { SnippetBlock } from "@/features/mcp/components/snippet-block";
 import { env } from "@/lib/config/env";
 import { GITHUB_LABEL, GITHUB_URL } from "@/lib/config/links";
-import { BUILT_IN_LIMITS, effectiveMcpRpm, getShowcaseLimits } from "@/lib/showcase/limits";
+import {
+  BUILT_IN_LIMITS,
+  effectiveMcpRpm,
+  formatWindow,
+  getMcpFairUsage,
+  getShowcaseLimits,
+} from "@/lib/showcase/limits";
 import { getAppContext } from "@/lib/tenancy";
 import { Button } from "@/shared/components/ui/button";
 
@@ -87,6 +93,9 @@ export default async function McpPage({ params }: { params: Promise<{ orgSlug: s
   const snippets = mcpSnippets(endpoint);
   const limits = getShowcaseLimits();
   const rpm = effectiveMcpRpm(limits);
+  const fairUsage = getMcpFairUsage();
+  const fairWindow = formatWindow(fairUsage.windowMs);
+  const questionTools = MCP_TOOLS.filter((t) => t.countsAsQuestion).map((t) => t.name);
 
   return (
     <div className="flex w-full max-w-4xl flex-col gap-8">
@@ -237,7 +246,7 @@ export default async function McpPage({ params }: { params: Promise<{ orgSlug: s
             },
             {
               t: "Explicit limits",
-              d: `${rpm} calls per minute per user${limits.mcpDailyLimit !== null ? `, ${limits.mcpDailyLimit} per day` : ""}${limits.maxAnswersPerResponse !== null ? `, up to ${limits.maxAnswersPerResponse} rows per answer` : ""}. When rows are cut, the answer says so in a "limit" note.`,
+              d: `${rpm} calls per minute per user${limits.mcpDailyLimit !== null ? `, ${limits.mcpDailyLimit} per day` : ""}${limits.maxAnswersPerResponse !== null ? `, up to ${limits.maxAnswersPerResponse} rows per answer` : ""}${fairUsage.enabled ? `, and a fair-usage allowance of ${fairUsage.maxQuestions} questions per ${fairWindow}` : ""}. When rows are cut, the answer says so in a "limit" note.`,
             },
             {
               t: "No hidden prompts",
@@ -284,7 +293,45 @@ export default async function McpPage({ params }: { params: Promise<{ orgSlug: s
               }
             />
             <LimitRow label="Mentions window" value="Up to 90 days" />
+            {limits.mcpGlobalDaily !== null ? (
+              <LimitRow
+                label="Calls per day (all visitors)"
+                value={String(limits.mcpGlobalDaily)}
+              />
+            ) : null}
+            {limits.mcpConnectGlobalDaily !== null ? (
+              <LimitRow
+                label="New connections per day (all visitors)"
+                value={String(limits.mcpConnectGlobalDaily)}
+              />
+            ) : null}
+            {limits.mcpConnectIpDaily !== null ? (
+              <LimitRow
+                label="Connection attempts per network per day"
+                value={String(limits.mcpConnectIpDaily)}
+              />
+            ) : null}
+            <LimitRow
+              label="Fair usage (questions)"
+              value={
+                fairUsage.enabled
+                  ? `${fairUsage.maxQuestions} per ${fairWindow}`
+                  : "No fair-usage cap"
+              }
+            />
           </dl>
+          {fairUsage.enabled ? (
+            <p className="text-[13px] leading-relaxed text-muted-foreground">
+              Fair usage: every data tool ({questionTools.join(", ")}) is one question. After{" "}
+              {fairUsage.maxQuestions} questions in {fairWindow}, the next one blocks you, and your
+              network, for {fairWindow}. The cap counts per account and per network address
+              together, so a new account does not reset it. list_workspaces is free. The block ends
+              on its own; the answer tells you when. This is a public demo: it also has site-wide
+              daily caps on calls and new connections, so bots cannot use it for spam or attacks. If
+              a daily cap is hit, try again tomorrow. For unlimited use, self-host with your own AI
+              key (BYOK) or see Seenlark Managed.
+            </p>
+          ) : null}
           <p className="text-[13px] leading-relaxed text-muted-foreground">
             {limits.enabled
               ? "When an answer is cut short, your AI gets a note saying so. Self-host AEO Explorer (free, MIT) for unlimited use, or see Seenlark Managed."

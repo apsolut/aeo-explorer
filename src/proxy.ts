@@ -6,6 +6,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import { isMcpDisabled, isMcpKillSwitchPath } from "@/lib/auth/oauth-resume";
 import { env } from "@/lib/config/env";
 import { rateLimit } from "@/lib/rate-limit/fixed-window";
+import { clientIpFromHeaders, hmacIpHex, normalizeIp } from "@/lib/security/client-ip";
+import { checkMcpConnectionCap, type McpConnectKind } from "@/lib/showcase/enforce";
 
 /** Edge-safe nonce generator (middleware runtime has no Node crypto). */
 function generateNonce(): string {
@@ -27,17 +29,35 @@ function generateNonce(): string {
  * Nonce-based CSP applied (SEC-12); nonce forwarded for Next + custom style usage.
  */
 function clientIp(request: NextRequest): string {
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  const vercel = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
-  const xff = request.headers.get("x-forwarded-for");
-  const xffLast = xff
-    ? xff
-        .split(",")
-        .map((p) => p.trim())
-        .filter(Boolean)
-        .pop()
-    : undefined;
-  return realIp || vercel || xffLast || "unknown";
+  return clientIpFromHeaders(request.headers);
+}
+
+/** Keyed hash of the caller's IP for connection caps (never the raw address). */
+async function hashedIp(request: NextRequest): Promise<string | null> {
+  const ip = normalizeIp(clientIp(request));
+  if (!ip) return null;
+  return hmacIpHex(ip, env.MCP_FAIR_USAGE_SALT || env.BETTER_AUTH_SECRET || "dev-only-mcp-salt");
+}
+
+/** Only authorization-code exchanges open a NEW connection; refreshes do not. */
+async function isCodeExchange(request: NextRequest): Promise<boolean> {
+  try {
+    const raw = await request.clone().text();
+    const type = request.headers.get("content-type") ?? "";
+    const grant = type.includes("application/json")
+      ? (JSON.parse(raw) as { grant_type?: string }).grant_type
+      : new URLSearchParams(raw).get("grant_type");
+    return grant === "authorization_code";
+  } catch {
+    return true; // unreadable body: count it (conservative)
+  }
+}
+
+function connectionRefused(message: string, retryAfterSec: number) {
+  return new NextResponse(message, {
+    status: 429,
+    headers: { "Retry-After": String(retryAfterSec), "Content-Type": "text/plain; charset=utf-8" },
+  });
 }
 
 export async function proxy(request: NextRequest) {
@@ -47,6 +67,38 @@ export async function proxy(request: NextRequest) {
 
   if (isMcpKillSwitchPath(pathname) && isMcpDisabled()) {
     return new NextResponse("MCP disabled", { status: 503 });
+  }
+
+  // Demo caps on the MCP connection flow (showcase only; no-op when limits are off):
+  // per-IP/day on register, authorize and code exchange + a site-wide daily cap.
+  const trimmed = pathname.replace(/\/$/, "");
+  let connectKind: McpConnectKind | null = null;
+  // better-auth 1.7 serves the OAuth provider at /api/auth/oauth2/*; the legacy
+  // 1.6.x /api/auth/mcp/* paths stay covered so old clients cannot route around.
+  const oauthPath = trimmed.replace("/api/auth/mcp/", "/api/auth/oauth2/");
+  if (oauthPath === "/api/auth/oauth2/register" && request.method === "POST")
+    connectKind = "register";
+  else if (oauthPath === "/api/auth/oauth2/token" && request.method === "POST") {
+    // Only authorization_code grants open a new connection; refresh_token is not counted.
+    if (await isCodeExchange(request)) connectKind = "token";
+  } else if (oauthPath === "/api/auth/oauth2/authorize" && request.method === "GET") {
+    // Count a connection attempt once. The consent redirect below re-hits this
+    // path with prompt=consent, and login/consent resumes carry a signed query
+    // (sig=...); neither is a new attempt. (/oauth2/consent and /oauth2/continue
+    // are later steps of the same attempt and are not counted.)
+    const prompts = request.nextUrl.searchParams.getAll("prompt");
+    const alreadySingleConsent = prompts.length === 1 && prompts[0] === "consent";
+    if (!request.nextUrl.searchParams.has("sig") && !alreadySingleConsent)
+      connectKind = "authorize";
+  }
+  if (connectKind) {
+    try {
+      const refused = await checkMcpConnectionCap(connectKind, await hashedIp(request));
+      if (refused) return connectionRefused(refused.message, refused.retryAfterSec);
+    } catch (err) {
+      console.error("[mcp] connection limiter unavailable", err);
+      return connectionRefused("MCP connections are temporarily unavailable. Try again later.", 60);
+    }
   }
 
   const registerPath = pathname.replace(/\/$/, "") === "/api/auth/oauth2/register";

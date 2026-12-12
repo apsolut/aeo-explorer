@@ -55,7 +55,7 @@ Core measurements:
 
 ### Tools
 
-- **MCP** (`/app/<workspace>/mcp`): every instance serves a **read-only** MCP server at `/api/mcp` (OAuth 2.1 with PKCE). The page shows the endpoint and setup snippets for Claude Desktop, Claude Code, Cursor and generic clients. Four tools are exposed: `list_workspaces`, `visibility_overview`, `brand_mentions`, `recent_citations`. Agents can read results, never trigger runs or write data.
+- **MCP** (`/app/<workspace>/mcp`): every instance serves a **read-only** MCP server at `/api/mcp` (OAuth 2.1 with PKCE). The page shows the endpoint and setup snippets for Claude Desktop, Claude Code, Cursor and generic clients. Four tools are exposed: `list_workspaces`, `visibility_overview`, `brand_mentions`, `recent_citations`. Agents can read results, never trigger runs or write data. On the public live showcase MCP is fair-use limited (4 questions per 7 days, plus site-wide daily caps; see [Public showcase limits](#public-showcase-limits-optional)); self-host for unlimited use.
 - **Notifications** (`/app/<workspace>/notifications`): in-app notifications, including visibility alerts.
 - **Ask AI** (built-in chat) is **off by default** so a hosted instance spends no tokens on chat; the sidebar shows it greyed out with a "Use MCP" badge. Set `NEXT_PUBLIC_ENABLE_ASK_AI=true` (build time) to enable it.
 - **CSV export**: `/api/orgs/<workspace>/export?dataset=` with datasets `brands`, `sources`, `topics`, `mentions`, `answers`; a full archive is at `/api/orgs/<workspace>/export/archive`.
@@ -172,15 +172,23 @@ AEO Explorer is free and open source: there are no paid plans, usage limits or l
 
 Self-hosted installs are unlimited by default; only the built-in safety caps apply (20 MCP calls per minute per user, 25 questions per workspace, 3 runs per 10 minutes). On a public demo, set `SHOWCASE_LIMITS_ENABLED=true` to tighten them:
 
-| Variable                            | Default when enabled | What it limits                                                     |
-| ----------------------------------- | -------------------- | ------------------------------------------------------------------ |
-| `SHOWCASE_MCP_RPM`                  | 10                   | MCP tool calls per user per minute                                 |
-| `SHOWCASE_MCP_DAILY_LIMIT`          | 200                  | MCP tool calls per user per day                                    |
-| `SHOWCASE_MAX_ANSWERS_PER_RESPONSE` | 10                   | Rows returned per MCP tool call (a `limit` note is added when cut) |
-| `SHOWCASE_MAX_QUESTIONS_PER_ORG`    | 10                   | Questions a workspace can track                                    |
-| `SHOWCASE_DAILY_CHECKS_LIMIT`       | 20                   | Question checks per workspace per day                              |
+| Variable                                         | Default when enabled | What it limits                                                                   |
+| ------------------------------------------------ | -------------------- | -------------------------------------------------------------------------------- |
+| `SHOWCASE_MCP_RPM`                               | 10                   | MCP tool calls per user per minute                                               |
+| `SHOWCASE_MCP_DAILY_LIMIT`                       | 50                   | MCP tool calls per user per day                                                  |
+| `SHOWCASE_MCP_GLOBAL_DAILY`                      | 60                   | MCP tool calls per day across all visitors                                       |
+| `SHOWCASE_MCP_CONNECT_GLOBAL_DAILY`              | 20                   | New MCP connections per day across all visitors                                  |
+| `SHOWCASE_MCP_CONNECT_IP_DAILY`                  | 3                    | MCP connection attempts (register, authorize, code exchange) per network per day |
+| `SHOWCASE_MCP_IP_RPM` / `SHOWCASE_MCP_IP_HOURLY` | 30 / 300             | All MCP HTTP requests per network per minute / hour (built-in minute cap 60)     |
+| `MCP_FAIR_USAGE_MAX_QUESTIONS`                   | 4                    | MCP questions (data tool calls) per window, then a block                         |
+| `MCP_FAIR_USAGE_WINDOW_DAYS`                     | 7                    | Fair-usage window and block length in days                                       |
+| `SHOWCASE_MAX_ANSWERS_PER_RESPONSE`              | 10                   | Rows returned per MCP tool call (a `limit` note is added when cut)               |
+| `SHOWCASE_MAX_QUESTIONS_PER_ORG`                 | 10                   | Questions a workspace can track                                                  |
+| `SHOWCASE_DAILY_CHECKS_LIMIT`                    | 20                   | Question checks per workspace per day                                            |
 
-Set any number to `0` to switch that one cap off. Workspaces in `DEMO_PROTECTED_ORG_IDS` skip the question and daily-check caps. Limits use the shared Upstash limiter, which is required in production.
+Set any number to `0` to switch that one cap off.
+
+**MCP fair usage and anti-abuse (live showcase).** The hosted demo cannot be used as a free API or an attack surface. Every MCP data tool (`visibility_overview`, `brand_mentions`, `recent_citations`) counts as one question; `list_workspaces` is free. A visitor gets **4 questions per 7 days**, counted per account **and** per network (a keyed hash of the IP is stored, never the raw address), so new accounts or tokens from the same network stay blocked. The 5th question blocks that account and network for 7 days and the error says when access returns. On top of that, the demo allows at most **60 MCP calls per day across all visitors**, **20 new MCP connections per day across all visitors** and **3 connection attempts per network per day**, so nowhere near 100 connections or calls a day. Refusals are clear HTTP 429 or MCP error messages that say this is a public demo and point to self-hosting. The counters live in Upstash Redis (already required in production), so they survive serverless restarts and need no database migration. Self-hosted installs have none of this unless you set `MCP_FAIR_USAGE_MAX_QUESTIONS`. Workspaces in `DEMO_PROTECTED_ORG_IDS` skip the question and daily-check caps. Limits use the shared Upstash limiter, which is required in production.
 
 `DEMO_SHOWCASE_ORG_ID` is the read-only showcase workspace every new sign-up joins as a member. `DEMO_PROTECTED_ORG_IDS` lists workspaces that may spend the platform provider keys and are never wiped by the nightly demo reset; when unset, every workspace must bring its own key.
 

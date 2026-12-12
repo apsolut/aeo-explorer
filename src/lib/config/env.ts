@@ -52,6 +52,18 @@ export const env = createEnv({
     SHOWCASE_MAX_ANSWERS_PER_RESPONSE: z.string().optional(),
     SHOWCASE_MAX_QUESTIONS_PER_ORG: z.string().optional(),
     SHOWCASE_DAILY_CHECKS_LIMIT: z.string().optional(),
+    // MCP fair usage (see getMcpFairUsage in src/lib/showcase/limits.ts): N questions per
+    // window, then a block for the whole window. On by default with SHOWCASE_LIMITS_ENABLED
+    // (4 per 7 days); 0 = off. Per-IP burst caps, site-wide daily call/connection caps are showcase-only.
+    MCP_FAIR_USAGE_MAX_QUESTIONS: z.string().optional(),
+    MCP_FAIR_USAGE_WINDOW_DAYS: z.string().optional(),
+    /** Secret for hashing client IPs (falls back to BETTER_AUTH_SECRET). */
+    MCP_FAIR_USAGE_SALT: z.string().optional(),
+    SHOWCASE_MCP_IP_RPM: z.string().optional(),
+    SHOWCASE_MCP_IP_HOURLY: z.string().optional(),
+    SHOWCASE_MCP_GLOBAL_DAILY: z.string().optional(),
+    SHOWCASE_MCP_CONNECT_IP_DAILY: z.string().optional(),
+    SHOWCASE_MCP_CONNECT_GLOBAL_DAILY: z.string().optional(),
     ADMIN_EMAILS: z.string().optional(), // comma-separated allowlist for /admin (register 6)
     /**
      * Comma-separated org IDs that may spend the platform's own provider keys,
