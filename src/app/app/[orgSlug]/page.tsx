@@ -1,8 +1,12 @@
 import { Sparkles } from "lucide-react";
 import Link from "next/link";
-import { AeoGettingStarted, showcaseDemoLink } from "@/features/aeo/components/aeo-getting-started";
+import {
+  AeoGettingStarted,
+  findShowcaseWorkspace,
+} from "@/features/aeo/components/aeo-getting-started";
 import { LivePreviewBanner } from "@/features/aeo/components/live-preview-banner";
-import { DemoInviteToast } from "@/features/aeo/components/demo-invite-toast";
+import { ShowcaseSwitchCallout } from "@/features/aeo/components/showcase-switch-callout";
+import { workspaceCapabilities } from "@/features/aeo/lib/capabilities";
 import { BrandLeaderboard } from "@/features/aeo/components/dashboard/brand-leaderboard";
 import { CoverageReceiptCard } from "@/features/aeo/components/dashboard/coverage-receipt";
 import { getCoverageReceipt } from "@/features/aeo/coverage-receipt";
@@ -81,6 +85,7 @@ export default async function DashboardPage({
   const ctx = await getAppContext(orgSlug);
   const base = `/app/${orgSlug}`;
   const voice = brandVoiceCopy(ctx.org.brandVoice);
+  const { canRun } = workspaceCapabilities(ctx);
 
   const [progress, monitorOverview, quality, ownedStats] = await Promise.all([
     getAeoProgress(ctx),
@@ -156,12 +161,13 @@ export default async function DashboardPage({
 
   // ---- Onboarding gates: one truthful empty path, never repeated per section ----
   if (progress.queryCount === 0) {
-    // Fresh workspace: also float the live-demo invitation (bottom-right,
-    // permanently dismissible) — an empty dashboard is where people leave.
-    const demo = await showcaseDemoLink(ctx);
+    // Fresh workspace: lead with the live showcase (real, read-only data) — an
+    // empty dashboard is where people leave.
+    const showcase = await findShowcaseWorkspace(ctx);
     return (
       <div className="flex w-full max-w-6xl flex-col gap-6">
         {header}
+        <ShowcaseSwitchCallout showcase={showcase} />
         <LivePreviewBanner orgSlug={orgSlug} />
         <ErrorBoundary>
           <AeoGettingStarted
@@ -172,24 +178,31 @@ export default async function DashboardPage({
           />
         </ErrorBoundary>
         <EmptyState
-          title="Add your first buyer question"
-          description="Add the questions your buyers ask AI assistants. Your visibility, share of voice and sources appear after the first check."
+          title={canRun ? "Add your first buyer question" : "No questions yet"}
+          description={
+            canRun
+              ? "Add the questions your buyers ask AI assistants. Your visibility, share of voice and sources appear after the first check."
+              : "An owner or admin adds the questions your buyers ask AI assistants. Visibility, share of voice and sources appear after the first check."
+          }
           action={
-            <Button asChild size="sm" data-testid="empty-cta-monitor">
-              <Link href={`${base}/monitor`}>Add a question</Link>
-            </Button>
+            canRun ? (
+              <Button asChild size="sm" data-testid="empty-cta-monitor">
+                <Link href={`${base}/monitor`}>Add a question</Link>
+              </Button>
+            ) : undefined
           }
         />
-        {demo ? <DemoInviteToast href={demo.href} /> : null}
       </div>
     );
   }
 
   if (progress.runCount === 0) {
     const { rows, totalQueries } = await getQueryLeaderboard(ctx, range.days, 6);
+    const showcase = await findShowcaseWorkspace(ctx);
     return (
       <div className="flex w-full max-w-6xl flex-col gap-6">
         {header}
+        <ShowcaseSwitchCallout showcase={showcase} />
         <LivePreviewBanner orgSlug={orgSlug} />
         {!quality.hasProviderKey ? <SampleDataBanner quality={quality} orgSlug={orgSlug} /> : null}
         <ErrorBoundary>
@@ -201,12 +214,18 @@ export default async function DashboardPage({
           />
         </ErrorBoundary>
         <EmptyState
-          title="Run your first visibility check"
-          description="Your questions are ready. Run them to see how AI assistants answer and whether your brand is mentioned."
+          title={canRun ? "Run your first visibility check" : "No checks have run yet"}
+          description={
+            canRun
+              ? "Your questions are ready. Run them to see how AI assistants answer and whether your brand is mentioned."
+              : "Results appear here after an owner or admin runs the first check."
+          }
           action={
-            <Button asChild size="sm">
-              <Link href={`${base}/monitor`}>Run your questions</Link>
-            </Button>
+            canRun ? (
+              <Button asChild size="sm">
+                <Link href={`${base}/monitor`}>Run your questions</Link>
+              </Button>
+            ) : undefined
           }
         />
         <ErrorBoundary>
@@ -480,6 +499,7 @@ export default async function DashboardPage({
           orgSlug={orgSlug}
           hasProviderKey={quality.hasProviderKey}
           simulatedInWindow={snapshot.simulatedInWindow}
+          canRun={canRun}
         />
       </ErrorBoundary>
 

@@ -31,7 +31,7 @@ export default function GettingStartedPage() {
             </li>
             <li>Complete the 3-step onboarding (profile, workspace, optional team invites).</li>
             <li>
-              Go to <strong>Settings → AI Providers</strong> and add an OpenRouter key (or direct
+              Go to <strong>Settings → AI accounts</strong> and add an OpenRouter key (or direct
               keys).
             </li>
             <li>

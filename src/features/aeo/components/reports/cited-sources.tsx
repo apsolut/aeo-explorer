@@ -22,10 +22,13 @@ export function CitedSources({
   days,
   orgSlug,
   rangeKey,
+  canRun,
 }: {
   sources: CitedSource[];
   days: number;
   orgSlug: string;
+  /** aeo:run (owner/admin). Read-only members get no "run a check" link. */
+  canRun: boolean;
   /** When set, renders the CSV export button for this table. */
   rangeKey?: string;
 }) {
@@ -49,10 +52,18 @@ export function CitedSources({
             <p>No cited URLs captured in this window.</p>
             <p className="mt-1 text-xs">
               Engines don&apos;t always link their sources, and only checks run from now on record
-              them.{" "}
-              <Link href={`${base}/monitor`} className="font-medium text-primary hover:underline">
-                Run a visibility check
-              </Link>
+              them.
+              {canRun ? (
+                <>
+                  {" "}
+                  <Link
+                    href={`${base}/monitor`}
+                    className="font-medium text-primary hover:underline"
+                  >
+                    Run a visibility check
+                  </Link>
+                </>
+              ) : null}
             </p>
           </div>
         ) : (

@@ -70,7 +70,7 @@ export async function POST(
   // biome-ignore lint/correctness/noUnusedVariables: referenced via closure in onFinish; getOrgDb for org-scoped chat feature data (Turso pattern)
   const orgDb = getOrgDb(ctx); // org feature data (chat tables) via getOrgDb; control db for budget/usage (used in saveTurn)
 
-  // Provider resolution honors the workspace's own keys first (Settings → AI Providers).
+  // Provider resolution honors the workspace's own keys first (Settings → AI accounts).
   // The platform's server keys are a fallback for PROTECTED orgs only — the same
   // rule the run path enforces. A visitor sandbox without BYOK gets a clear
   // explanation, not a free ride on the operator's key.
@@ -88,7 +88,7 @@ export async function POST(
     return Response.json(
       {
         error:
-          "Chat runs on this workspace's own AI provider key. An owner can connect one under Settings → AI Providers (an OpenRouter key is the quickest).",
+          "Chat runs on this workspace's own AI provider key. An owner can connect one under Settings → AI accounts (an OpenRouter key is the quickest).",
       },
       { status: 503 },
     );

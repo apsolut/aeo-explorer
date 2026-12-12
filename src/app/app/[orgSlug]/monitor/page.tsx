@@ -12,7 +12,8 @@ import {
 } from "@/features/aeo/queries";
 import { readDefaultScanCadence } from "@/features/aeo/scan-schedule";
 import { db } from "@/lib/db/client";
-import { can, getAppContext } from "@/lib/tenancy";
+import { workspaceCapabilities } from "@/features/aeo/lib/capabilities";
+import { getAppContext } from "@/lib/tenancy";
 import { EmptyState, ErrorBoundary, PageHeader, SectionHeading } from "@/shared/components";
 import { Button } from "@/shared/components/ui/button";
 
@@ -26,6 +27,7 @@ export default async function MonitorPage({
   const [{ orgSlug }, sp] = await Promise.all([params, searchParams]);
   const range = resolveDashboardRange(sp?.range);
   const ctx = await getAppContext(orgSlug);
+  const { canRun } = workspaceCapabilities(ctx);
   const base = `/app/${orgSlug}`;
   const overview = await getMonitorOverview(ctx).catch(() => null);
   // Workspace default answer style seeds the run controls (non-secret field).
@@ -60,12 +62,18 @@ export default async function MonitorPage({
           </section>
         ) : (
           <EmptyState
-            title="Add the first question your buyers ask"
-            description="For example “best BI tool for a small finance team”. We ask every AI engine and show who they recommend."
+            title={canRun ? "Add the first question your buyers ask" : "No questions yet"}
+            description={
+              canRun
+                ? "For example “best BI tool for a small finance team”. We ask every AI engine and show who they recommend."
+                : "This workspace is read-only for you. Questions appear here once an owner or admin adds them."
+            }
             action={
-              <Button asChild size="sm">
-                <Link href="#manage-questions">Add a question</Link>
-              </Button>
+              canRun ? (
+                <Button asChild size="sm">
+                  <Link href="#manage-questions">Add a question</Link>
+                </Button>
+              ) : undefined
             }
           />
         )}
@@ -73,13 +81,17 @@ export default async function MonitorPage({
 
       <section id="manage-questions" className="flex scroll-mt-24 flex-col gap-3">
         <SectionHeading
-          title="Run and edit questions"
-          description="Add a question, run a check now, or read what each engine answered."
+          title={canRun ? "Run and edit questions" : "Questions and answers"}
+          description={
+            canRun
+              ? "Add a question, run a check now, or read what each engine answered."
+              : "Read what each engine answered. Only owners and admins can add questions or run checks."
+          }
         />
         <ErrorBoundary>
           <QueryMonitorPanel
             orgSlug={orgSlug}
-            canRun={can(ctx.member.role, "aeo:run")}
+            canRun={canRun}
             workspaceDefaultCadence={
               await readDefaultScanCadence(db, ctx.org.id).catch(() => "weekly" as const)
             }

@@ -8,6 +8,7 @@ import {
 } from "@/features/aeo/lib/constants";
 import { computeTrendMeta, fetchActivityTrend, getAeoAttention } from "@/features/aeo/queries";
 import { getActivityEvents, getActivityStats } from "@/features/aeo/report-queries";
+import { workspaceCapabilities } from "@/features/aeo/lib/capabilities";
 import { getAppContext } from "@/lib/tenancy";
 import {
   AttentionList,
@@ -55,6 +56,7 @@ export default async function ActivityPage({
   const range = resolveDashboardRange(sp?.range);
   const page = resolvePage(sp?.page);
   const ctx = await getAppContext(orgSlug);
+  const { canRun } = workspaceCapabilities(ctx);
   const base = `/app/${orgSlug}`;
   const self = `${base}/activity`;
 
@@ -136,7 +138,7 @@ export default async function ActivityPage({
             trend.length === 0
               ? {
                   message: `No brand mentions recorded in the last ${range.days} days.`,
-                  action: { label: "Open Monitor", href: `${base}/monitor` },
+                  action: canRun ? { label: "Open Monitor", href: `${base}/monitor` } : undefined,
                 }
               : false
           }
@@ -154,7 +156,13 @@ export default async function ActivityPage({
       </ErrorBoundary>
 
       <ErrorBoundary>
-        <EventStream page={events} basePath={self} filters={filters} orgSlug={orgSlug} />
+        <EventStream
+          page={events}
+          basePath={self}
+          filters={filters}
+          orgSlug={orgSlug}
+          canRun={canRun}
+        />
       </ErrorBoundary>
 
       <ErrorBoundary>

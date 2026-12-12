@@ -285,7 +285,7 @@ export async function expectDashboardLoaded(page: Page) {
     page.getByText(/Activity|Recent activity|activity/i).first(),
     page.getByText(/Action Plans|Weekly Action Plan/i).first(),
     page.getByText(/Citations|CitationsHub/i).first(),
-    page.getByText(/Models|providers|AI Providers/i).first(),
+    page.getByText(/Models|providers|AI accounts/i).first(),
   ];
   for (const locator of widgetChecks) {
     await expect(locator).toBeVisible({ timeout: 12000 });
@@ -860,11 +860,9 @@ export async function expectAllDashboardWidgets(page: Page) {
   });
 
   // Models summary + chart
-  await expect(page.getByText(/Models|providers|AI Providers|Model mentions/i).first()).toBeVisible(
-    {
-      timeout: 10000,
-    },
-  );
+  await expect(page.getByText(/Models|providers|AI accounts|Model mentions/i).first()).toBeVisible({
+    timeout: 10000,
+  });
 
   // Jump nav (Segment 16)
   await expect(page.getByTestId("dash-jump-nav").first()).toBeVisible({ timeout: 10000 });

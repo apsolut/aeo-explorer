@@ -79,8 +79,8 @@ export function AnswerStyleSelect({
           )}
           <p className="mt-2 text-muted-foreground">
             Length is steered only by this instruction — there is no hidden output cap. Scheduled
-            checks use the workspace default (Settings → AI Providers); changing that default
-            changes what your trend measures.
+            checks use the workspace default (Settings → AI accounts); changing that default changes
+            what your trend measures.
           </p>
         </PopoverContent>
       </Popover>

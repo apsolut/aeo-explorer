@@ -129,6 +129,28 @@ export async function listUserOauthClients(
 }
 
 /**
+ * Page-safe variant of listUserOauthClients for Server Components.
+ *
+ * The OAuth grant tables were replaced in migration 0027. On a database that
+ * has not been migrated yet (or any transient DB failure) the queries throw,
+ * and an uncaught throw inside a Server Component reaches the browser as the
+ * opaque production error "Minified React error #441" with only a digest.
+ * Returning a result lets the page render a clear notice instead of crashing,
+ * and the real error is still logged on the server.
+ */
+export async function loadUserOauthClients(
+  userId: string,
+  database: Db = defaultDb,
+): Promise<{ ok: true; clients: ConnectedOauthClient[] } | { ok: false }> {
+  try {
+    return { ok: true, clients: await listUserOauthClients(userId, database) };
+  } catch (error) {
+    console.error("[settings/agents] could not list connected OAuth clients:", error);
+    return { ok: false };
+  }
+}
+
+/**
  * Drop every MCP/OAuth grant for a user. Password reset and account scrub
  * already kill Better Auth sessions; they must also kill refresh tokens and
  * consents or a connected agent can mint new access tokens. Already-issued

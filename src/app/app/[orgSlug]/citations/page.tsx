@@ -24,6 +24,7 @@ import {
 } from "@/features/aeo/report-queries";
 import { SourceList, SourcesEmpty } from "@/features/aeo/components/reports/source-list";
 import { engineName } from "@/features/aeo/lib/engine-names";
+import { workspaceCapabilities } from "@/features/aeo/lib/capabilities";
 import { getAppContext } from "@/lib/tenancy";
 import {
   EmptyState,
@@ -75,6 +76,7 @@ export default async function CitationsPage({
   const q = rawQuery.length >= 2 ? rawQuery : "";
   // Wording follows the workspace's brand voice — see lib/brand-voice.
   const voice = brandVoiceCopy(ctx.org.brandVoice);
+  const { canRun } = workspaceCapabilities(ctx);
 
   const filters: AnalyticsFilters = {
     range: range.key,
@@ -164,6 +166,7 @@ export default async function CitationsPage({
               mentionCount={snapshot?.citations.total ?? citations.length}
               orgSlug={orgSlug}
               days={range.days}
+              canRun={canRun}
             />
           )}
         </section>
@@ -242,12 +245,14 @@ export default async function CitationsPage({
         <div className="rounded-[18px] border bg-card p-5 shadow-sm">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="text-sm font-medium">Page {page}</div>
-            <Link
-              href={`${base}/monitor`}
-              className="text-sm font-semibold text-primary hover:underline"
-            >
-              Run a check now
-            </Link>
+            {canRun ? (
+              <Link
+                href={`${base}/monitor`}
+                className="text-sm font-semibold text-primary hover:underline"
+              >
+                Run a check now
+              </Link>
+            ) : null}
           </div>
 
           {!hasData ? (
@@ -256,18 +261,20 @@ export default async function CitationsPage({
               description={
                 hasFilters
                   ? "Try a wider time range or clear a filter."
-                  : "Run a check on your questions. Sentences that name you or a competitor will appear here."
+                  : canRun
+                    ? "Run a check on your questions. Sentences that name you or a competitor will appear here."
+                    : "Sentences that name you or a competitor will appear here once this workspace has run checks."
               }
               action={
                 hasFilters ? (
                   <Button asChild size="sm" variant="outline">
                     <Link href={`${self}?range=${range.key}`}>Clear filters</Link>
                   </Button>
-                ) : (
+                ) : canRun ? (
                   <Button asChild size="sm">
                     <Link href={`${base}/monitor`}>Go to questions</Link>
                   </Button>
-                )
+                ) : undefined
               }
             />
           ) : (

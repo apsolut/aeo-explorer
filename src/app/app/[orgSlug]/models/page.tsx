@@ -11,7 +11,8 @@ import {
   getModelChartRuns,
   getModelsSummary,
 } from "@/features/aeo/queries";
-import { getAppContext } from "@/lib/tenancy";
+import { workspaceCapabilities } from "@/features/aeo/lib/capabilities";
+import { can, getAppContext } from "@/lib/tenancy";
 import { EmptyState, ErrorBoundary, SectionHeading } from "@/shared/components";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
@@ -26,6 +27,7 @@ export default async function ModelsPage({
   const [{ orgSlug }, sp] = await Promise.all([params, searchParams]);
   const range = resolveDashboardRange(sp?.range);
   const ctx = await getAppContext(orgSlug);
+  const { canRun } = workspaceCapabilities(ctx);
   const self = `/app/${orgSlug}/models`;
   const filters: AnalyticsFilters = { range: range.key };
 
@@ -47,19 +49,21 @@ export default async function ModelsPage({
           <h1 className="text-2xl font-semibold tracking-tight">Models</h1>
           <p className="text-muted-foreground mt-1">
             How each AI model performs for your brand. Providers, keys and model selection live in
-            one place: AI Providers settings.
+            one place: AI accounts settings.
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <RangeTabs basePath={self} current={range.key} filters={filters} />
-          <Button asChild variant="outline" size="sm" data-testid="models-full-providers">
-            <Link
-              href={`/app/${orgSlug}/settings/ai-models`}
-              aria-label="Manage AI providers in settings"
-            >
-              Manage AI providers →
-            </Link>
-          </Button>
+          {can(ctx.member.role, "aeo:manage-keys") ? (
+            <Button asChild variant="outline" size="sm" data-testid="models-full-providers">
+              <Link
+                href={`/app/${orgSlug}/settings/ai-models`}
+                aria-label="Manage AI accounts in settings"
+              >
+                Manage AI accounts →
+              </Link>
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -72,10 +76,11 @@ export default async function ModelsPage({
           orgSlug={orgSlug}
           hasProviderKey={quality.hasProviderKey}
           simulatedInWindow={snapshot.simulatedInWindow}
+          canRun={canRun}
         />
       </ErrorBoundary>
 
-      {/* Data-scope context only — the config editor lives ONLY in Settings → AI Providers
+      {/* Data-scope context only — the config editor lives ONLY in Settings → AI accounts
          (two mounted editors could silently clobber each other's unsaved state). */}
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span>Data below covers your {effectiveModels.length} enabled models:</span>
@@ -101,7 +106,7 @@ export default async function ModelsPage({
           />
 
           <ErrorBoundary>
-            <ModelsStatusSummary orgSlug={orgSlug} modelStats={modelStats} />
+            <ModelsStatusSummary orgSlug={orgSlug} modelStats={modelStats} canRun={canRun} />
           </ErrorBoundary>
 
           <ErrorBoundary>
@@ -121,21 +126,33 @@ export default async function ModelsPage({
                   <p className="text-xs text-muted-foreground">
                     Based on your last {chartRuns.length} visibility run
                     {chartRuns.length === 1 ? "" : "s"}.{" "}
-                    <Link href={`/app/${orgSlug}/monitor`} className="underline">
-                      Run more queries
-                    </Link>{" "}
-                    to improve coverage.
+                    {canRun ? (
+                      <>
+                        <Link href={`/app/${orgSlug}/monitor`} className="underline">
+                          Run more queries
+                        </Link>{" "}
+                        to improve coverage.
+                      </>
+                    ) : (
+                      "Coverage grows as the workspace owner runs more queries."
+                    )}
                   </p>
                 )}
               </div>
             ) : (
               <EmptyState
-                title="Add your first query"
-                description="Run your queries in Monitor to see which AI models mention your brand."
+                title={canRun ? "Add your first query" : "No model results yet"}
+                description={
+                  canRun
+                    ? "Run your queries in Monitor to see which AI models mention your brand."
+                    : "Model results appear here once this workspace has run checks."
+                }
                 action={
-                  <Button asChild size="sm">
-                    <Link href={`/app/${orgSlug}/monitor`}>Go to Monitor</Link>
-                  </Button>
+                  canRun ? (
+                    <Button asChild size="sm">
+                      <Link href={`/app/${orgSlug}/monitor`}>Go to Monitor</Link>
+                    </Button>
+                  ) : undefined
                 }
               />
             )}

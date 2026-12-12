@@ -29,7 +29,7 @@ test.describe("models config", () => {
 
     // Link to manage
     await page
-      .getByRole("link", { name: /manage providers|ai providers|AI Providers/i })
+      .getByRole("link", { name: /manage providers|manage ai accounts|ai accounts/i })
       .first()
       .click()
       .catch(() => page.goto(`/app/${slug}/settings/ai-models`));
@@ -50,7 +50,7 @@ test.describe("models config", () => {
     await page.waitForLoadState("domcontentloaded").catch(() => {});
     await page.waitForLoadState("networkidle").catch(() => {});
 
-    await expect(page.getByText(/ai providers|AI Providers|models config/i)).toBeVisible({
+    await expect(page.getByText(/ai accounts|models config/i).first()).toBeVisible({
       timeout: 15000,
     });
 
