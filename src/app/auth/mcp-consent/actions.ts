@@ -1,65 +1,50 @@
 "use server";
 
 import { headers } from "next/headers";
-import { eq } from "drizzle-orm";
+import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 
 import { auth } from "@/lib/auth/auth";
-import { db } from "@/lib/db/client";
-import * as schema from "@/lib/db/schema";
+import { env } from "@/lib/config/env";
 
 export type ConsentDecisionResult =
   | { ok: true; redirectURI: string }
   | { ok: false; error: string };
 
-function verificationUserId(value: string): string | null {
-  try {
-    const parsed = JSON.parse(value) as { userId?: unknown };
-    return typeof parsed.userId === "string" && parsed.userId.length > 0 ? parsed.userId : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
- * P1-1: bind consent to the session user before Better Auth's /oauth2/consent
- * (the plugin does not). Server action supplies CSRF (same-origin) that the
- * previous client fetch to /api/auth/oauth2/consent did not.
+ * Completes or denies an MCP authorization. The signed authorization query
+ * (HMAC over the exact parameters, with expiry) is verified here and again by
+ * Better Auth's /oauth2/consent, which binds the grant to the CURRENT session
+ * user. The server action supplies CSRF protection (same-origin).
  */
 export async function decideMcpConsent(input: {
   accept: boolean;
-  consentCode: string;
+  oauthQuery: string;
 }): Promise<ConsentDecisionResult> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return { ok: false, error: "You must be signed in." };
 
-  const consentCode = input.consentCode.trim();
-  if (!consentCode) return { ok: false, error: "Missing authorization request." };
+  const oauthQuery = input.oauthQuery.replace(/^\?/, "").trim();
+  if (!oauthQuery) return { ok: false, error: "Missing authorization request." };
 
-  const [row] = await db
-    .select({
-      value: schema.verification.value,
-      expiresAt: schema.verification.expiresAt,
-    })
-    .from(schema.verification)
-    .where(eq(schema.verification.identifier, consentCode))
-    .limit(1);
-  if (!row) return { ok: false, error: "Authorization request expired. Try connecting again." };
-  if (row.expiresAt && row.expiresAt < new Date()) {
-    return { ok: false, error: "Authorization request expired. Try connecting again." };
+  const secret = env.BETTER_AUTH_SECRET ?? "";
+  let valid = false;
+  try {
+    valid = secret ? await verifyOAuthQueryParams(oauthQuery, secret) : false;
+  } catch {
+    valid = false;
   }
-  const ownerId = verificationUserId(row.value);
-  if (!ownerId || ownerId !== session.user.id) {
-    return { ok: false, error: "This authorization request belongs to another account." };
+  if (!valid) {
+    return { ok: false, error: "Authorization request expired. Try connecting again." };
   }
 
   try {
-    const result = await auth.api.oAuthConsent({
-      body: { accept: input.accept, consent_code: consentCode },
+    const result = await auth.api.oauth2Consent({
+      body: { accept: input.accept, oauth_query: oauthQuery },
       headers: await headers(),
     });
     const redirectURI =
-      result && typeof result === "object" && "redirectURI" in result
-        ? String((result as { redirectURI?: string }).redirectURI ?? "")
+      result && typeof result === "object" && "url" in result
+        ? String((result as { url?: string }).url ?? "")
         : "";
     if (!redirectURI) {
       return { ok: false, error: "Could not complete authorization. Try signing in again." };

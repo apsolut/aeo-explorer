@@ -13,13 +13,11 @@ import {
 import { decideMcpConsent } from "./actions";
 
 export function McpConsentForm({
-  consentCode,
   clientId,
   clientName,
   redirectHost,
   scopes,
 }: {
-  consentCode: string;
   clientId: string;
   clientName: string;
   redirectHost: string | null;
@@ -32,7 +30,11 @@ export function McpConsentForm({
     setPending(accept ? "accept" : "deny");
     setError(null);
     try {
-      const result = await decideMcpConsent({ accept, consentCode });
+      // The signed query must be forwarded byte-for-byte semantics: send the raw search string.
+      const result = await decideMcpConsent({
+        accept,
+        oauthQuery: window.location.search,
+      });
       if (!result.ok) {
         setError(result.error);
         setPending(null);

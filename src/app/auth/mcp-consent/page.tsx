@@ -1,21 +1,12 @@
-import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
+
 import { auth } from "@/lib/auth/auth";
 import { consentSignInRedirect } from "@/lib/auth/oauth-resume";
 import { getOauthApplicationByClientId } from "@/lib/auth/oauth-grants";
-import { db } from "@/lib/db/client";
-import * as schema from "@/lib/db/schema";
+import { env } from "@/lib/config/env";
 import { McpConsentForm } from "./consent-form";
-
-function verificationUserId(value: string): string | null {
-  try {
-    const parsed = JSON.parse(value) as { userId?: unknown };
-    return typeof parsed.userId === "string" && parsed.userId.length > 0 ? parsed.userId : null;
-  } catch {
-    return null;
-  }
-}
 
 function firstRedirectHost(redirectUrls: string | null): string | null {
   if (!redirectUrls) return null;
@@ -28,50 +19,58 @@ function firstRedirectHost(redirectUrls: string | null): string | null {
   }
 }
 
+type RawSearch = Record<string, string | string[] | undefined>;
+
+function toParams(sp: RawSearch): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const [key, raw] of Object.entries(sp)) {
+    if (Array.isArray(raw)) {
+      for (const v of raw) params.append(key, v);
+    } else if (typeof raw === "string") {
+      params.set(key, raw);
+    }
+  }
+  return params;
+}
+
+/**
+ * MCP consent screen (better-auth 1.7 OAuth provider). The provider redirects
+ * here with the authorization query plus an HMAC signature (`sig`, `exp`).
+ * The consent decision posts that exact query back as `oauth_query`, which the
+ * provider verifies again before issuing the code.
+ */
 export default async function McpConsentPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ consent_code?: string; client_id?: string; scope?: string }>;
+  searchParams?: Promise<RawSearch>;
 }) {
   const sp = (await searchParams) ?? {};
-  const consentCode = typeof sp.consent_code === "string" ? sp.consent_code : "";
-  const clientId = typeof sp.client_id === "string" ? sp.client_id : "";
-  const scopes = typeof sp.scope === "string" ? sp.scope.split(" ").filter(Boolean) : [];
+  const params = toParams(sp);
+  const clientId = params.get("client_id") ?? "";
+  const scopes = (params.get("scope") ?? "").split(" ").filter(Boolean);
 
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
-    redirect(
-      consentSignInRedirect({ consent_code: consentCode, client_id: clientId, scope: sp.scope }),
-    );
+    redirect(consentSignInRedirect(params));
   }
 
-  if (!consentCode && !clientId) {
+  if (!clientId || !params.get("sig")) {
     redirect("/app");
   }
 
-  if (consentCode) {
-    const [row] = await db
-      .select({
-        value: schema.verification.value,
-        expiresAt: schema.verification.expiresAt,
-      })
-      .from(schema.verification)
-      .where(eq(schema.verification.identifier, consentCode))
-      .limit(1);
-    const ownerId =
-      row && (!row.expiresAt || row.expiresAt >= new Date()) ? verificationUserId(row.value) : null;
-    if (!ownerId || ownerId !== session.user.id) {
-      redirect("/app");
-    }
+  // Reject tampered or expired authorization requests before showing Allow.
+  const secret = env.BETTER_AUTH_SECRET ?? "";
+  const valid = secret ? await verifyOAuthQueryParams(params.toString(), secret) : false;
+  if (!valid) {
+    redirect("/app");
   }
 
-  const app = clientId ? await getOauthApplicationByClientId(clientId) : null;
+  const app = await getOauthApplicationByClientId(clientId);
   const clientName = app?.name || clientId || "unknown";
   const redirectHost = firstRedirectHost(app?.redirectUrls ?? null);
 
   return (
     <McpConsentForm
-      consentCode={consentCode}
       clientId={clientId}
       clientName={clientName}
       redirectHost={redirectHost}

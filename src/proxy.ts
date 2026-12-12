@@ -49,7 +49,7 @@ export async function proxy(request: NextRequest) {
     return new NextResponse("MCP disabled", { status: 503 });
   }
 
-  const registerPath = pathname.replace(/\/$/, "") === "/api/auth/mcp/register";
+  const registerPath = pathname.replace(/\/$/, "") === "/api/auth/oauth2/register";
   if (registerPath && request.method === "POST") {
     const allowed = await rateLimit(`mcp:dcr:${clientIp(request)}`, {
       limit: 10,
@@ -60,13 +60,14 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // Better Auth's MCP authorize auto-issues a code unless prompt=consent
-  // (authorize.mjs returns the code BEFORE it reads consentPage). This
-  // rewrite is the only reason consentPage runs. Matcher MUST include
-  // /api/:path* — the common Next.js example excludes /api/ and would
-  // leave F11 wide open. See src/proxy.test.ts (P0-1).
-  const authorizePath = pathname.replace(/\/$/, "") === "/api/auth/mcp/authorize";
-  if (authorizePath) {
+  // Force the consent screen on every MCP authorization (prompt=consent), so a
+  // previously granted consent never silently re-issues a code to a client.
+  // better-auth 1.7 serves authorize at /api/auth/oauth2/authorize. Matcher MUST
+  // include /api/:path*. See src/proxy.test.ts (P0-1). Signed resume queries
+  // (sig=...) are left untouched: changing prompt would break the signature,
+  // and they already went through this redirect on the first authorize hit.
+  const authorizePath = pathname.replace(/\/$/, "") === "/api/auth/oauth2/authorize";
+  if (authorizePath && !request.nextUrl.searchParams.has("sig")) {
     const prompts = request.nextUrl.searchParams.getAll("prompt");
     const alreadySingleConsent = prompts.length === 1 && prompts[0] === "consent";
     if (!alreadySingleConsent) {

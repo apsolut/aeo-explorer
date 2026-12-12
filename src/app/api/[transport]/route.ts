@@ -1,10 +1,11 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { createMcpHandler } from "mcp-handler";
-import { withMcpAuth } from "better-auth/plugins";
+import { requireMcpAuth } from "@better-auth/mcp";
 import { z } from "zod";
 
 import { mcpToolDescription } from "@/features/mcp/catalog";
 import { auth } from "@/lib/auth/auth";
+import { mcpResourceUrl } from "@/lib/auth/create-auth";
 import { isMcpDisabled } from "@/lib/auth/oauth-resume";
 import { APP_VERSION } from "@/lib/config/version";
 import { db } from "@/lib/db/client";
@@ -20,7 +21,7 @@ import {
 } from "@/features/aeo/queries";
 
 /**
- * MCP endpoint: AI agents authenticate via OAuth (better-auth mcp plugin,
+ * MCP endpoint: AI agents authenticate via OAuth (@better-auth/mcp plugin,
  * see create-auth.ts) and get READ-ONLY tools over the workspaces their
  * human belongs to. Design constraints (MCP access is scoped to the orgs the token holder belongs to):
  *  - read-only: no run-triggering, no writes — an agent can only look
@@ -80,143 +81,154 @@ function errorContent(err: unknown) {
   return { content: [{ type: "text" as const, text: message }], isError: true };
 }
 
-const handler = withMcpAuth(auth, (req, session) => {
-  if (isMcpDisabled()) {
-    return new Response("MCP disabled", { status: 503 });
-  }
-  // session = the OAuth access-token record: userId + granted scopes.
-  // Scopes are OIDC-only today and do NOT gate tools. Membership via
-  // resolveAppContext is the authorization. Do not add a write/run tool
-  // without checking session.scopes first.
-  const userId = session.userId;
-  if (!userId) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+const handler = requireMcpAuth(
+  auth,
+  async (req, claims) => {
+    if (isMcpDisabled()) {
+      return new Response("MCP disabled", { status: 503 });
+    }
+    // claims = the verified JWT access token: `sub` is the user id, `scope`
+    // the granted scopes. Scopes are OIDC-only today and do NOT gate tools.
+    // Membership via resolveAppContext is the authorization. Do not add a
+    // write/run tool without checking claims.scope first.
+    const userId = typeof claims.sub === "string" ? claims.sub : "";
+    if (!userId) {
+      return new Response("Unauthorized", { status: 401 });
+    }
 
-  return createMcpHandler(
-    (server) => {
-      server.registerTool(
-        "list_workspaces",
-        {
-          description: mcpToolDescription("list_workspaces"),
-          annotations: READ_ONLY,
-        },
-        async () => {
-          try {
-            await throttle(userId);
-            const rows = await db
-              .select({
-                slug: schema.organization.slug,
-                name: schema.organization.name,
-                role: schema.member.role,
-                mode: schema.organization.mode,
-              })
-              .from(schema.member)
-              .innerJoin(
-                schema.organization,
-                eq(schema.member.organizationId, schema.organization.id),
-              )
-              .where(and(eq(schema.member.userId, userId), isNull(schema.organization.deletedAt)))
-              .limit(50);
-            const capped = capRows(rows, maxRows());
-            return jsonContent(
-              capped.limit ? { workspaces: capped.rows, limit: capped.limit } : capped.rows,
-            );
-          } catch (err) {
-            return errorContent(err);
-          }
-        },
-      );
+    return createMcpHandler(
+      (server) => {
+        server.registerTool(
+          "list_workspaces",
+          {
+            description: mcpToolDescription("list_workspaces"),
+            annotations: READ_ONLY,
+          },
+          async () => {
+            try {
+              await throttle(userId);
+              const rows = await db
+                .select({
+                  slug: schema.organization.slug,
+                  name: schema.organization.name,
+                  role: schema.member.role,
+                  mode: schema.organization.mode,
+                })
+                .from(schema.member)
+                .innerJoin(
+                  schema.organization,
+                  eq(schema.member.organizationId, schema.organization.id),
+                )
+                .where(and(eq(schema.member.userId, userId), isNull(schema.organization.deletedAt)))
+                .limit(50);
+              const capped = capRows(rows, maxRows());
+              return jsonContent(
+                capped.limit ? { workspaces: capped.rows, limit: capped.limit } : capped.rows,
+              );
+            } catch (err) {
+              return errorContent(err);
+            }
+          },
+        );
 
-      server.registerTool(
-        "visibility_overview",
-        {
-          description: mcpToolDescription("visibility_overview"),
-          inputSchema: z.object({
-            workspace: z.string().describe("Workspace slug (from list_workspaces)"),
-          }),
-          annotations: READ_ONLY,
-        },
-        async ({ workspace }) => {
-          try {
-            const ctx = await orgContextFor(userId, workspace);
-            const [overview, share] = await Promise.all([
-              getMonitorOverview(ctx),
-              getVisibilityShare(ctx),
-            ]);
-            const capped = capRows(share, maxRows());
-            return jsonContent({
-              workspace: ctx.org.slug,
-              overview,
-              visibilityShare: capped.rows,
-              ...(capped.limit ? { limit: capped.limit } : {}),
-            });
-          } catch (err) {
-            return errorContent(err);
-          }
-        },
-      );
+        server.registerTool(
+          "visibility_overview",
+          {
+            description: mcpToolDescription("visibility_overview"),
+            inputSchema: z.object({
+              workspace: z.string().describe("Workspace slug (from list_workspaces)"),
+            }),
+            annotations: READ_ONLY,
+          },
+          async ({ workspace }) => {
+            try {
+              const ctx = await orgContextFor(userId, workspace);
+              const [overview, share] = await Promise.all([
+                getMonitorOverview(ctx),
+                getVisibilityShare(ctx),
+              ]);
+              const capped = capRows(share, maxRows());
+              return jsonContent({
+                workspace: ctx.org.slug,
+                overview,
+                visibilityShare: capped.rows,
+                ...(capped.limit ? { limit: capped.limit } : {}),
+              });
+            } catch (err) {
+              return errorContent(err);
+            }
+          },
+        );
 
-      server.registerTool(
-        "brand_mentions",
-        {
-          description: mcpToolDescription("brand_mentions"),
-          inputSchema: z.object({
-            workspace: z.string().describe("Workspace slug (from list_workspaces)"),
-            days: z.number().int().min(1).max(90).optional().describe("Window in days, default 30"),
-          }),
-          annotations: READ_ONLY,
-        },
-        async ({ workspace, days }) => {
-          try {
-            const ctx = await orgContextFor(userId, workspace);
-            const mentions = await getBrandMentions(ctx, days ?? 30);
-            const capped = capRows(mentions, maxRows());
-            return jsonContent({
-              workspace: ctx.org.slug,
-              days: days ?? 30,
-              mentions: capped.rows,
-              ...(capped.limit ? { limit: capped.limit } : {}),
-            });
-          } catch (err) {
-            return errorContent(err);
-          }
-        },
-      );
+        server.registerTool(
+          "brand_mentions",
+          {
+            description: mcpToolDescription("brand_mentions"),
+            inputSchema: z.object({
+              workspace: z.string().describe("Workspace slug (from list_workspaces)"),
+              days: z
+                .number()
+                .int()
+                .min(1)
+                .max(90)
+                .optional()
+                .describe("Window in days, default 30"),
+            }),
+            annotations: READ_ONLY,
+          },
+          async ({ workspace, days }) => {
+            try {
+              const ctx = await orgContextFor(userId, workspace);
+              const mentions = await getBrandMentions(ctx, days ?? 30);
+              const capped = capRows(mentions, maxRows());
+              return jsonContent({
+                workspace: ctx.org.slug,
+                days: days ?? 30,
+                mentions: capped.rows,
+                ...(capped.limit ? { limit: capped.limit } : {}),
+              });
+            } catch (err) {
+              return errorContent(err);
+            }
+          },
+        );
 
-      server.registerTool(
-        "recent_citations",
-        {
-          description: mcpToolDescription("recent_citations"),
-          inputSchema: z.object({
-            workspace: z.string().describe("Workspace slug (from list_workspaces)"),
-            limit: z.number().int().min(1).max(20).optional().describe("Max rows, default 10"),
-          }),
-          annotations: READ_ONLY,
-        },
-        async ({ workspace, limit }) => {
-          try {
-            const ctx = await orgContextFor(userId, workspace);
-            const citations = await listRecentCitations(ctx, Math.min(limit ?? 10, 20));
-            const capped = capRows(citations, maxRows());
-            return jsonContent({
-              workspace: ctx.org.slug,
-              citations: capped.rows,
-              ...(capped.limit ? { limit: capped.limit } : {}),
-            });
-          } catch (err) {
-            return errorContent(err);
-          }
-        },
-      );
-    },
-    {
-      serverInfo: { name: "aeo-explorer", version: APP_VERSION },
-      instructions:
-        "Read-only AEO Explorer tools. Start with list_workspaces, then pass a workspace slug to the other tools.",
-    },
-  )(req);
-});
+        server.registerTool(
+          "recent_citations",
+          {
+            description: mcpToolDescription("recent_citations"),
+            inputSchema: z.object({
+              workspace: z.string().describe("Workspace slug (from list_workspaces)"),
+              limit: z.number().int().min(1).max(20).optional().describe("Max rows, default 10"),
+            }),
+            annotations: READ_ONLY,
+          },
+          async ({ workspace, limit }) => {
+            try {
+              const ctx = await orgContextFor(userId, workspace);
+              const citations = await listRecentCitations(ctx, Math.min(limit ?? 10, 20));
+              const capped = capRows(citations, maxRows());
+              return jsonContent({
+                workspace: ctx.org.slug,
+                citations: capped.rows,
+                ...(capped.limit ? { limit: capped.limit } : {}),
+              });
+            } catch (err) {
+              return errorContent(err);
+            }
+          },
+        );
+      },
+      {
+        serverInfo: { name: "aeo-explorer", version: APP_VERSION },
+        instructions:
+          "Read-only AEO Explorer tools. Start with list_workspaces, then pass a workspace slug to the other tools.",
+      },
+    )(req);
+  },
+  // Audience must equal mcp({ resource }) in create-auth.ts.
+  { resource: mcpResourceUrl() },
+);
 
 function withKillSwitch(inner: typeof handler) {
   return (req: Request) => {

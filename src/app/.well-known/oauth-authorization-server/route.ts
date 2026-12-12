@@ -1,11 +1,20 @@
-import { oAuthDiscoveryMetadata } from "better-auth/plugins";
-
 import { auth } from "@/lib/auth/auth";
 
 /**
- * OAuth discovery metadata for MCP clients. Better Auth already serves
- * /api/auth/.well-known/oauth-authorization-server, but some MCP clients
- * fail to parse the WWW-Authenticate challenge and fall back to the root
- * well-known path — this route covers them (per the better-auth MCP docs).
+ * RFC 8414 authorization-server metadata at the site root. better-auth 1.7
+ * serves it under the issuer path (/api/auth/.well-known/oauth-authorization-server)
+ * and at the path-inserted /.well-known/oauth-authorization-server/api/auth
+ * (see ./[...path]/route.ts). Some MCP clients still probe the bare root, so
+ * forward to the issuer-path endpoint.
  */
-export const GET = oAuthDiscoveryMetadata(auth);
+export function GET(request: Request) {
+  const url = new URL(request.url);
+  url.pathname = "/api/auth/.well-known/oauth-authorization-server";
+  return auth.handler(new Request(url, request));
+}
+
+export function HEAD(request: Request) {
+  const url = new URL(request.url);
+  url.pathname = "/api/auth/.well-known/oauth-authorization-server";
+  return auth.handler(new Request(url, { method: "HEAD" }));
+}

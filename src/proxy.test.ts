@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * P0-1 (brandbanta-v2 cross-project review): consentPage is dead config unless
- * the Next.js proxy/middleware layer actually runs on /api/auth/mcp/authorize
+ * the Next.js proxy/middleware layer actually runs on /api/auth/oauth2/authorize
  * and injects prompt=consent. A helper-only test is the false-green they
  * warned about. This file drives:
  *   1. Next's own matcher (`unstable_doesMiddlewareMatch`) against the exported
@@ -16,7 +16,7 @@ import { describe, expect, it } from "vitest";
 import { config, middleware, proxy } from "./proxy";
 
 const ORIGIN = "https://www.aeo-explorer.de";
-const AUTHORIZE = "/api/auth/mcp/authorize";
+const AUTHORIZE = "/api/auth/oauth2/authorize";
 
 /** The Next.js docs default — brandbanta-v2's matcher. Excludes /api/. */
 const DOCS_EXCLUDE_API = {
@@ -44,7 +44,7 @@ describe("P0-1: proxy matcher includes MCP authorize", () => {
     expect(joined).not.toMatch(/\(\?!.*api/);
   });
 
-  it("Next's real matcher runs the proxy on /api/auth/mcp/authorize", () => {
+  it("Next's real matcher runs the proxy on /api/auth/oauth2/authorize", () => {
     expect(
       unstable_doesMiddlewareMatch({
         config,
@@ -139,7 +139,7 @@ describe("P0-1: proxy injects prompt=consent before Better Auth can skip consent
   });
 
   it("DCR register is rate-limited per IP (11th POST is 429)", async () => {
-    const url = `${ORIGIN}/api/auth/mcp/register`;
+    const url = `${ORIGIN}/api/auth/oauth2/register`;
     const init = {
       method: "POST",
       headers: { "x-real-ip": "203.0.113.77", "content-type": "application/json" },

@@ -190,6 +190,13 @@
       "when": 1796962100244,
       "tag": "0026_welcome_tour",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1797097934137,
+      "tag": "0027_better_auth_17_oauth_provider",
+      "breakpoints": true
     }
   ]
 }

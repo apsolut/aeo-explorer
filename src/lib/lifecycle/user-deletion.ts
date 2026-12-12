@@ -382,7 +382,7 @@ export class UserNotFoundError extends Error {
  *    - invitations the user sent, sessions, accounts (cascade FKs anyway),
  *    - OAuth/MCP tokens + consents, confirmation tokens, pending invitations
  *      addressed to the user's email, verification rows for that email,
- *    - OAuth applications registered by the user: owner set to null,
+ *    - OAuth clients registered by the user: owner set to null,
  *    - deletion markers the user requested on other accounts: cleared,
  *    - the user's own platform jobs (e.g. a scheduled user.hard-delete),
  *    - the user row.
@@ -456,11 +456,12 @@ export async function purgeUserAccount(
     await tx.delete(schema.session).where(eq(schema.session.userId, userId));
     await tx.delete(schema.account).where(eq(schema.account.userId, userId));
     await tx.delete(schema.oauthAccessToken).where(eq(schema.oauthAccessToken.userId, userId));
+    await tx.delete(schema.oauthRefreshToken).where(eq(schema.oauthRefreshToken.userId, userId));
     await tx.delete(schema.oauthConsent).where(eq(schema.oauthConsent.userId, userId));
     await tx
-      .update(schema.oauthApplication)
+      .update(schema.oauthClient)
       .set({ userId: null })
-      .where(eq(schema.oauthApplication.userId, userId));
+      .where(eq(schema.oauthClient.userId, userId));
     await tx.delete(schema.confirmationTokens).where(eq(schema.confirmationTokens.userId, userId));
     await tx
       .delete(schema.verification)

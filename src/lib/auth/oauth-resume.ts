@@ -1,55 +1,53 @@
 import { safeRelativePath } from "@/shared/lib/safe-redirect";
 
-/** Same-origin authorize path. Never resume to a client redirect_uri. */
-export const MCP_AUTHORIZE_PATH = "/api/auth/mcp/authorize";
+/**
+ * Same-origin authorize path. Never resume to a client redirect_uri.
+ * better-auth 1.7 (@better-auth/mcp / OAuth provider): /api/auth/oauth2/authorize
+ * (was /api/auth/mcp/authorize in 1.6.x).
+ */
+export const MCP_AUTHORIZE_PATH = "/api/auth/oauth2/authorize";
 
-const OAUTH_QUERY_KEYS = [
-  "client_id",
-  "redirect_uri",
-  "response_type",
-  "scope",
-  "state",
-  "code_challenge",
-  "code_challenge_method",
-  "prompt",
-  "resource",
-  "nonce",
-] as const;
-
-function first(value: string | string[] | undefined | null): string | null {
-  if (Array.isArray(value)) return value[0] ?? null;
-  return value ?? null;
-}
-
-function readParam(
+function toSearchParams(
   search: URLSearchParams | Record<string, string | string[] | undefined>,
-  key: string,
-): string | null {
-  if (search instanceof URLSearchParams) return search.get(key);
-  return first(search[key]);
+): URLSearchParams {
+  if (search instanceof URLSearchParams) return new URLSearchParams(search);
+  const params = new URLSearchParams();
+  for (const [key, raw] of Object.entries(search)) {
+    if (Array.isArray(raw)) {
+      for (const v of raw) params.append(key, v);
+    } else if (typeof raw === "string") {
+      params.set(key, raw);
+    }
+  }
+  return params;
 }
 
 /**
- * If the URL is an MCP authorize bounce (Better Auth loginPage), rebuild a
- * same-origin `/api/auth/mcp/authorize?...` resume target. Allowlisted keys
- * only — never treat `redirect_uri` as `next`.
+ * If the URL is an MCP authorize bounce (Better Auth loginPage), rebuild the
+ * same-origin authorize resume target.
+ *
+ * The 1.7 provider redirects to the login page with the ORIGINAL authorization
+ * query plus a signature (`sig`, `exp`, issued-at). The signature covers the
+ * exact parameter set, so every parameter except the app's own `next` is
+ * forwarded unchanged — dropping or adding one would invalidate it. Without a
+ * signature (plain OAuth params), a client_id plus redirect_uri/response_type
+ * marks the bounce. Never treat `redirect_uri` as `next`.
  */
 export function mcpAuthorizeResumePath(
   search: URLSearchParams | Record<string, string | string[] | undefined>,
 ): string | null {
-  const clientId = readParam(search, "client_id");
+  const params = toSearchParams(search);
+  const clientId = params.get("client_id");
   if (!clientId) return null;
-  const redirectUri = readParam(search, "redirect_uri");
-  const responseType = readParam(search, "response_type");
-  if (!redirectUri && responseType !== "code") return null;
-
-  const params = new URLSearchParams();
-  for (const key of OAUTH_QUERY_KEYS) {
-    const value = readParam(search, key);
-    if (value) params.set(key, value);
+  const signed = Boolean(params.get("sig"));
+  if (!signed) {
+    const redirectUri = params.get("redirect_uri");
+    const responseType = params.get("response_type");
+    if (!redirectUri && responseType !== "code") return null;
   }
-  if (params.get("prompt") !== "consent") params.set("prompt", "consent");
-  return `${MCP_AUTHORIZE_PATH}?${params.toString()}`;
+  params.delete("next");
+  const qs = params.toString();
+  return qs ? `${MCP_AUTHORIZE_PATH}?${qs}` : MCP_AUTHORIZE_PATH;
 }
 
 /**
@@ -76,17 +74,17 @@ export function isMcpAuthorizeResume(path: string): boolean {
   return path.split("?")[0] === MCP_AUTHORIZE_PATH;
 }
 
-/** Unauthenticated consent visit must keep consent_code / client_id / scope. */
-export function consentSignInRedirect(sp: {
-  consent_code?: string;
-  client_id?: string;
-  scope?: string;
-}): string {
-  const q = new URLSearchParams();
-  if (sp.consent_code) q.set("consent_code", sp.consent_code);
-  if (sp.client_id) q.set("client_id", sp.client_id);
-  if (sp.scope) q.set("scope", sp.scope);
-  const dest = q.size > 0 ? `/auth/mcp-consent?${q.toString()}` : "/auth/mcp-consent";
+/**
+ * Unauthenticated consent visit must keep the full (signed) authorization
+ * query so consent can continue after sign-in.
+ */
+export function consentSignInRedirect(
+  sp: URLSearchParams | Record<string, string | string[] | undefined>,
+): string {
+  const params = toSearchParams(sp);
+  params.delete("next");
+  const qs = params.toString();
+  const dest = qs ? `/auth/mcp-consent?${qs}` : "/auth/mcp-consent";
   return `/auth/sign-in?next=${encodeURIComponent(dest)}`;
 }
 
@@ -98,5 +96,11 @@ export function isMcpDisabled(): boolean {
 
 export function isMcpKillSwitchPath(pathname: string): boolean {
   const p = pathname.replace(/\/$/, "");
-  return p === "/api/mcp" || p === "/api/sse" || p.startsWith("/api/auth/mcp/");
+  return (
+    p === "/api/mcp" ||
+    p === "/api/sse" ||
+    p.startsWith("/api/auth/oauth2/") ||
+    // Legacy 1.6.x MCP OAuth paths: keep covered so old clients get 503, not a 404 path around the switch.
+    p.startsWith("/api/auth/mcp/")
+  );
 }

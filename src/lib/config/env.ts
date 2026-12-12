@@ -42,7 +42,7 @@ export const env = createEnv({
     // --- Jobs (Phase 6) ---
     CRON_SECRET: z.string().min(16).optional(), // required in prod via guard below for /api/jobs/worker
     JOBS_DISABLED: z.string().optional(), // comma-separated job types (kill switch), "*" = all
-    /** Operator kill switch for MCP tools + /api/auth/mcp/* (1/true/yes/*). */
+    /** Operator kill switch for MCP tools + /api/auth/oauth2/* (1/true/yes/*). */
     MCP_DISABLED: z.string().optional(),
     // --- Public showcase limits (see src/lib/showcase/limits.ts) ---
     // Unset/false = unlimited (MIT self-host default; built-in safety caps still apply).

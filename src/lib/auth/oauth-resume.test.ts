@@ -9,7 +9,7 @@ import {
 } from "./oauth-resume";
 
 describe("mcpAuthorizeResumePath", () => {
-  it("rebuilds authorize from client_id + redirect_uri and forces prompt=consent", () => {
+  it("rebuilds authorize from client_id + redirect_uri (proxy forces prompt=consent)", () => {
     const path = mcpAuthorizeResumePath(
       new URLSearchParams(
         "client_id=cli&redirect_uri=https://cli.example/cb&response_type=code&state=s1",
@@ -17,10 +17,24 @@ describe("mcpAuthorizeResumePath", () => {
     );
     expect(path).toBeTruthy();
     const url = new URL(path as string, "https://www.aeo-explorer.de");
-    expect(url.pathname).toBe("/api/auth/mcp/authorize");
+    expect(url.pathname).toBe("/api/auth/oauth2/authorize");
     expect(url.searchParams.get("client_id")).toBe("cli");
     expect(url.searchParams.get("redirect_uri")).toBe("https://cli.example/cb");
-    expect(url.searchParams.getAll("prompt")).toEqual(["consent"]);
+    expect(url.searchParams.get("state")).toBe("s1");
+  });
+
+  it("forwards a signed login-page query unchanged except next", () => {
+    const path = mcpAuthorizeResumePath(
+      new URLSearchParams(
+        "client_id=cli&redirect_uri=https%3A%2F%2Fcli.example%2Fcb&response_type=code&state=s1&exp=99&ba_iat=5&sig=abc&next=%2Fapp",
+      ),
+    );
+    const url = new URL(path as string, "https://www.aeo-explorer.de");
+    expect(url.pathname).toBe("/api/auth/oauth2/authorize");
+    expect(url.searchParams.get("sig")).toBe("abc");
+    expect(url.searchParams.get("exp")).toBe("99");
+    expect(url.searchParams.get("ba_iat")).toBe("5");
+    expect(url.searchParams.has("next")).toBe(false);
   });
 
   it("returns null without OAuth params", () => {
@@ -33,7 +47,7 @@ describe("mcpAuthorizeResumePath", () => {
       redirect_uri: "https://evil.example/steal",
       response_type: "code",
     });
-    expect(path?.startsWith("/api/auth/mcp/authorize?")).toBe(true);
+    expect(path?.startsWith("/api/auth/oauth2/authorize?")).toBe(true);
     expect(path).not.toContain("https://evil.example/steal?");
   });
 });
@@ -58,16 +72,14 @@ describe("postAuthPath", () => {
 });
 
 describe("consentSignInRedirect", () => {
-  it("encodes consent_code and client_id into next", () => {
-    const href = consentSignInRedirect({
-      consent_code: "code-1",
-      client_id: "cli",
-      scope: "openid",
-    });
+  it("encodes the signed consent query into next", () => {
+    const href = consentSignInRedirect(
+      new URLSearchParams("client_id=cli&scope=openid&sig=abc&exp=1"),
+    );
     const url = new URL(href, "https://www.aeo-explorer.de");
     expect(url.pathname).toBe("/auth/sign-in");
     const next = url.searchParams.get("next");
-    expect(next).toContain("consent_code=code-1");
+    expect(next).toContain("sig=abc");
     expect(next).toContain("client_id=cli");
     expect(next).toContain("scope=openid");
   });
@@ -88,9 +100,11 @@ describe("isMcpDisabled / kill-switch paths", () => {
   });
 
   it("covers authorize, token, register, and the tool route", () => {
-    expect(isMcpKillSwitchPath("/api/auth/mcp/authorize")).toBe(true);
+    expect(isMcpKillSwitchPath("/api/auth/oauth2/authorize")).toBe(true);
     expect(isMcpKillSwitchPath("/api/auth/mcp/token/")).toBe(true);
     expect(isMcpKillSwitchPath("/api/auth/mcp/register")).toBe(true);
+    expect(isMcpKillSwitchPath("/api/auth/oauth2/token")).toBe(true);
+    expect(isMcpKillSwitchPath("/api/auth/oauth2/register")).toBe(true);
     expect(isMcpKillSwitchPath("/api/mcp")).toBe(true);
     expect(isMcpKillSwitchPath("/api/auth/sign-in/email")).toBe(false);
   });

@@ -10,24 +10,40 @@ export interface OauthApplicationPublic {
   redirectUrls: string | null;
 }
 
+/** JSON string[] columns come back parsed; tolerate legacy comma/space strings. */
+function toStringList(value: unknown): string[] {
+  if (Array.isArray(value)) return value.filter((v): v is string => typeof v === "string");
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value) as unknown;
+      if (Array.isArray(parsed)) return parsed.filter((v): v is string => typeof v === "string");
+    } catch {
+      // not JSON
+    }
+    return value.split(/[\s,]+/).filter(Boolean);
+  }
+  return [];
+}
+
 export async function getOauthApplicationByClientId(
   clientId: string,
   database: Db = defaultDb,
 ): Promise<OauthApplicationPublic | null> {
   const [row] = await database
     .select({
-      clientId: schema.oauthApplication.clientId,
-      name: schema.oauthApplication.name,
-      redirectUrls: schema.oauthApplication.redirectUrls,
+      clientId: schema.oauthClient.clientId,
+      name: schema.oauthClient.name,
+      redirectUris: schema.oauthClient.redirectUris,
     })
-    .from(schema.oauthApplication)
-    .where(eq(schema.oauthApplication.clientId, clientId))
+    .from(schema.oauthClient)
+    .where(eq(schema.oauthClient.clientId, clientId))
     .limit(1);
   if (!row?.clientId) return null;
+  const uris = toStringList(row.redirectUris);
   return {
     clientId: row.clientId,
     name: row.name?.trim() || row.clientId,
-    redirectUrls: row.redirectUrls ?? null,
+    redirectUrls: uris.length > 0 ? uris.join(",") : null,
   };
 }
 
@@ -39,7 +55,12 @@ export interface ConnectedOauthClient {
   tokenCount: number;
 }
 
-/** Consent + token rows for this user, joined to the application name. */
+function scopesLabel(value: unknown): string | null {
+  const list = toStringList(value);
+  return list.length > 0 ? list.join(" ") : null;
+}
+
+/** Consent + refresh-token rows for this user, joined to the client name. */
 export async function listUserOauthClients(
   userId: string,
   database: Db = defaultDb,
@@ -55,9 +76,9 @@ export async function listUserOauthClients(
     .orderBy(desc(schema.oauthConsent.createdAt));
 
   const tokens = await database
-    .select({ clientId: schema.oauthAccessToken.clientId })
-    .from(schema.oauthAccessToken)
-    .where(eq(schema.oauthAccessToken.userId, userId));
+    .select({ clientId: schema.oauthRefreshToken.clientId })
+    .from(schema.oauthRefreshToken)
+    .where(eq(schema.oauthRefreshToken.userId, userId));
 
   const tokenCount = new Map<string, number>();
   for (const row of tokens) {
@@ -72,7 +93,7 @@ export async function listUserOauthClients(
     byClient.set(row.clientId, {
       clientId: row.clientId,
       name: row.clientId,
-      scopes: row.scopes ?? null,
+      scopes: scopesLabel(row.scopes),
       consentedAt: row.createdAt ?? null,
       tokenCount: tokenCount.get(row.clientId) ?? 0,
     });
@@ -92,11 +113,11 @@ export async function listUserOauthClients(
   if (ids.length > 0) {
     const apps = await database
       .select({
-        clientId: schema.oauthApplication.clientId,
-        name: schema.oauthApplication.name,
+        clientId: schema.oauthClient.clientId,
+        name: schema.oauthClient.name,
       })
-      .from(schema.oauthApplication)
-      .where(inArray(schema.oauthApplication.clientId, ids));
+      .from(schema.oauthClient)
+      .where(inArray(schema.oauthClient.clientId, ids));
     for (const app of apps) {
       if (!app.clientId) continue;
       const entry = byClient.get(app.clientId);
@@ -108,19 +129,24 @@ export async function listUserOauthClients(
 }
 
 /**
- * Drop every MCP/OIDC grant for a user. Password reset and account scrub
- * already kill Better Auth sessions; they must also kill refresh tokens or
- * a connected agent keeps working for up to 7 days.
+ * Drop every MCP/OAuth grant for a user. Password reset and account scrub
+ * already kill Better Auth sessions; they must also kill refresh tokens and
+ * consents or a connected agent can mint new access tokens. Already-issued
+ * JWT access tokens are verified statelessly and expire on their own (1 hour
+ * by default).
  */
 export async function revokeUserOauthGrants(
   userId: string,
   database: Db = defaultDb,
 ): Promise<void> {
   await database.delete(schema.oauthAccessToken).where(eq(schema.oauthAccessToken.userId, userId));
+  await database
+    .delete(schema.oauthRefreshToken)
+    .where(eq(schema.oauthRefreshToken.userId, userId));
   await database.delete(schema.oauthConsent).where(eq(schema.oauthConsent.userId, userId));
 }
 
-/** Revoke one client's tokens + consent for this user. Leaves the app row. */
+/** Revoke one client's tokens + consent for this user. Leaves the client row. */
 export async function revokeUserClientGrant(
   userId: string,
   clientId: string,
@@ -132,6 +158,14 @@ export async function revokeUserClientGrant(
       and(
         eq(schema.oauthAccessToken.userId, userId),
         eq(schema.oauthAccessToken.clientId, clientId),
+      ),
+    );
+  await database
+    .delete(schema.oauthRefreshToken)
+    .where(
+      and(
+        eq(schema.oauthRefreshToken.userId, userId),
+        eq(schema.oauthRefreshToken.clientId, clientId),
       ),
     );
   await database

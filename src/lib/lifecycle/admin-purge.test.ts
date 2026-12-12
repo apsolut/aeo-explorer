@@ -115,10 +115,36 @@ describe("platform-admin user purge", () => {
         expiresAt: new Date(Date.now() + 86_400_000),
       },
     ]);
-    await db.insert(schema.oauthAccessToken).values({ id: `oat_${createId()}`, userId: target });
-    await db.insert(schema.oauthConsent).values({ id: `oac_${createId()}`, userId: target });
     const appId = `oap_${createId()}`;
-    await db.insert(schema.oauthApplication).values({ id: appId, clientId: appId, userId: target });
+    await db
+      .insert(schema.oauthClient)
+      .values({ id: appId, clientId: appId, userId: target, redirectUris: [] });
+    await db.insert(schema.oauthAccessToken).values({
+      id: `oat_${createId()}`,
+      token: `oat_${createId()}`,
+      clientId: appId,
+      userId: target,
+      expiresAt: new Date(Date.now() + 3_600_000),
+      createdAt: new Date(),
+      scopes: ["openid"],
+    });
+    await db.insert(schema.oauthRefreshToken).values({
+      id: `ort_${createId()}`,
+      token: `ort_${createId()}`,
+      clientId: appId,
+      userId: target,
+      expiresAt: new Date(Date.now() + 86_400_000),
+      createdAt: new Date(),
+      scopes: ["openid", "offline_access"],
+    });
+    await db.insert(schema.oauthConsent).values({
+      id: `oac_${createId()}`,
+      clientId: appId,
+      userId: target,
+      scopes: ["openid"],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
     await db.insert(schema.confirmationTokens).values({
       orgId: null,
       userId: target,
@@ -173,8 +199,8 @@ describe("platform-admin user purge", () => {
     expect(await db.$count(schema.jobs, eq(schema.jobs.userId, target))).toBe(0);
     const [app] = await db
       .select()
-      .from(schema.oauthApplication)
-      .where(eq(schema.oauthApplication.id, appId));
+      .from(schema.oauthClient)
+      .where(eq(schema.oauthClient.id, appId));
     expect(app?.userId).toBeNull();
 
     // Shared workspace, the other owner, and authored content survive.

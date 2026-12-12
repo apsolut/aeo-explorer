@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   }),
 };
 
-/** Canonical Seenlark address (the domain used across Alek's Seenlark workspace). */
+/** Canonical Seenlark address (the primary Seenlark domain). */
 const SEENLARK_URL = "https://seenlark.com";
 
 const FAQ = [

@@ -2,6 +2,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { randomBytes } from "node:crypto";
 import { chromium, type FullConfig } from "@playwright/test";
 
 const authFile = "tests/e2e/.auth/user.json";
@@ -15,7 +16,9 @@ const authFile = "tests/e2e/.auth/user.json";
 export default async function globalSetup(_config: FullConfig) {
   const unique = Date.now();
   const email = `e2e-${unique}@test.local`;
-  const password = "E2eTestPass123!x";
+  // Throwaway password for a fresh per-run test user (specs reuse the saved
+  // storageState, never this password). Override with E2E_TEST_PASSWORD.
+  const password = process.env.E2E_TEST_PASSWORD || `E2e-${randomBytes(12).toString("hex")}!Aa1`;
   const name = "E2E Tester";
 
   const browser = await chromium.launch({ headless: true });

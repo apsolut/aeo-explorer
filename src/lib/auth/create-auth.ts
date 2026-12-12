@@ -1,8 +1,9 @@
 import { createId } from "@paralleldrive/cuid2";
+import { mcp } from "@better-auth/mcp";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
-import { magicLink, mcp, organization } from "better-auth/plugins";
+import { jwt, magicLink, organization } from "better-auth/plugins";
 import { and, desc, eq, ne } from "drizzle-orm";
 import "server-only";
 
@@ -189,6 +190,16 @@ async function joinShowcaseOrg(db: Db, userId: string): Promise<void> {
 }
 
 /**
+ * Canonical MCP protected-resource identifier (RFC 8707/9728): the public
+ * /api/mcp endpoint. Tokens are audience-bound to it. Must match the value
+ * passed to requireMcpAuth in src/app/api/[transport]/route.ts.
+ */
+export function mcpResourceUrl(): string {
+  const base = env.BETTER_AUTH_URL ?? env.NEXT_PUBLIC_APP_URL ?? "http://localhost:5173";
+  return `${base.replace(/\/+$/, "")}/api/mcp`;
+}
+
+/**
  * Better Auth factory (Phase 2). The app singleton lives in lib/auth/auth.ts;
  * tests construct isolated instances against temp databases.
  */
@@ -213,6 +224,7 @@ export function createAuth(db: Db) {
   const requireVerifiedEmail = env.NODE_ENV === "production" && !isAutomatedTestRuntime();
   return betterAuth({
     baseURL: env.BETTER_AUTH_URL ?? env.NEXT_PUBLIC_APP_URL ?? "http://localhost:5173",
+    disabledPaths: ["/token"],
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(db, { provider: "sqlite", schema }),
     user: {
@@ -259,7 +271,8 @@ export function createAuth(db: Db) {
     account: {
       // Security (GHSA-965c-763c-88jm): with magic link + Google sign-in, DB-stored
       // OAuth state could be replayed as a magic-link token on better-auth < 1.7.7.
-      // Cookie-backed state closes that path. Remove after upgrading to >= 1.7.7.
+      // Fixed upstream in 1.7.7 (now on 1.7.30); cookie-backed state is kept as
+      // defense in depth.
       storeStateStrategy: "cookie",
     },
     socialProviders: {
@@ -342,18 +355,27 @@ export function createAuth(db: Db) {
           );
         },
       }),
-      // The app as an OAuth provider for MCP clients (AI agents): agents get
-      // bounced through the normal sign-in page and come back with a scoped
-      // access token tied to a real user. Consumed by /api/[transport] via
-      // withMcpAuth — that route exposes READ-ONLY tools; tenancy still
-      // resolves per-user, so an agent sees exactly what its human could.
+      // Signs the OAuth provider's ID/access tokens (JWT access tokens are
+      // verified by /api/mcp against this key set). /token and the session
+      // JWT header stay off so a session JWT can't be mistaken for an access token.
+      jwt({ disableSettingJwtHeader: true }),
+      // The app as an OAuth 2.1 provider for MCP clients (AI agents): agents get
+      // bounced through the normal sign-in page and consent screen and come back
+      // with a resource-bound access token tied to a real user. Consumed by
+      // /api/[transport] via requireMcpAuth — that route exposes READ-ONLY
+      // tools; tenancy still resolves per-user, so an agent sees exactly what
+      // its human could. better-auth 1.7 moved this plugin out of core into
+      // @better-auth/mcp; endpoints are /api/auth/oauth2/* (were /api/auth/mcp/*).
+      // Dynamic client registration stays enabled (deprecated by MCP but still
+      // used by current clients such as Claude and Cursor); it is rate-limited
+      // per IP in src/proxy.ts.
       mcp({
         loginPage: "/auth/sign-in",
-        oidcConfig: {
-          loginPage: "/auth/sign-in",
-          consentPage: "/auth/mcp-consent",
-          requirePKCE: true,
-        },
+        consentPage: "/auth/mcp-consent",
+        resource: mcpResourceUrl(),
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        clientRegistrationDefaultApplicationType: "infer",
       }),
       organization({
         creatorRole: "owner",
