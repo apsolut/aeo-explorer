@@ -9,6 +9,7 @@ import { type EntityTerms, mentionStats } from "@/features/aeo/lib/mention-conte
 import { Badge } from "@/shared/components/ui/badge";
 import { StatusBadge } from "@/shared/components";
 import { engineName } from "@/features/aeo/lib/engine-names";
+import { engineOutcome, isScoredAnswer, outcomeLabel } from "@/features/aeo/lib/engine-outcome";
 
 export interface CompareAnswer {
   model: string;
@@ -292,14 +293,18 @@ export function RunCompare({
                     {v ? (
                       <>
                         <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                          <StatusBadge status={v.mention ? "success" : "muted"}>
-                            {v.mention ? "mentions you" : "no mention"}
-                          </StatusBadge>
-                          {v.simulated ? (
-                            <Badge variant="outline" className="px-1.5 py-0 text-xs">
-                              sample data
+                          {isScoredAnswer(v) ? (
+                            <StatusBadge status={v.mention ? "success" : "muted"}>
+                              {v.mention ? "mentions you" : "no mention"}
+                            </StatusBadge>
+                          ) : (
+                            <Badge
+                              variant={engineOutcome(v) === "sample" ? "outline" : "destructive"}
+                              className="px-1.5 py-0 text-xs"
+                            >
+                              {engineOutcome(v) === "sample" ? "sample answer" : outcomeLabel(v)}
                             </Badge>
-                          ) : null}
+                          )}
                         </div>
                         {segments && i === 1 ? (
                           <AnswerDiff segments={segments} />

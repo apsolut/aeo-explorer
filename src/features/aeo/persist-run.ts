@@ -5,6 +5,7 @@ import { aeoCitations, aeoLlmResponses, aeoVisibilityRuns } from "@/lib/db/schem
 import { pickCitationUrl } from "./lib/citation-urls";
 import { computeVisibility, detectMentionedEntities } from "./lib/detect";
 import { contextSnippet, entityTermsOf } from "./lib/mention-context";
+import { isScoredAnswer } from "./lib/engine-outcome";
 
 /**
  * Persisting one visibility run: the single implementation.
@@ -40,6 +41,13 @@ export interface ModelResult {
   providerRoute?: string;
 }
 
+/** Only real answers are scored; sample, failed and skipped engine rows are not. */
+export function scoredResults<T extends { simulated?: boolean; providerRoute?: string | null }>(
+  results: T[],
+): T[] {
+  return results.filter((r) => isScoredAnswer(r));
+}
+
 export interface PersistRunArgs {
   orgId: string;
   queryId: string;
@@ -51,7 +59,8 @@ export interface PersistRunArgs {
 
 export interface PersistRunResult {
   runId: string | null;
-  visibility: number;
+  /** null when no engine produced a real answer (all sample/failed/skipped). */
+  visibility: number | null;
   /** The prior run's score for this query, or null when this is the first. */
   previousVisibility: number | null;
 }
@@ -144,7 +153,11 @@ export async function persistVisibilityRun(
   const { orgId, queryId, prompt, modelResults } = args;
 
   await applyOwnedMentions(modelResults, args.trackedComps, args.ownedEntityId);
-  const visibility = computeVisibility(modelResults);
+  // Sample / failed / skipped engines never count toward the score. A run in
+  // which no engine answered for real stores NULL, so it is left out of
+  // averages rather than recorded as 0%.
+  const scored = scoredResults(modelResults);
+  const visibility = scored.length > 0 ? computeVisibility(scored) : null;
 
   const [prevRun] = await db
     .select({ avgVisibility: aeoVisibilityRuns.avgVisibility })
@@ -191,6 +204,9 @@ export async function persistVisibilityRun(
 
     const citations: Array<Record<string, unknown>> = [];
     for (const mr of modelResults) {
+      // No citations from sample / failed / skipped rows: a template that names
+      // the brand is not evidence that an engine recommended it.
+      if (!isScoredAnswer(mr)) continue;
       try {
         citations.push(...(await citationRowsFor(mr, args, run.id, now)));
       } catch (e) {

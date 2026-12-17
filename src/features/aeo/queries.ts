@@ -158,6 +158,7 @@ import type { AttentionItem } from "@/shared/components/data-display/attention-l
 // Re-export pure constants and types from client-safe modules so server code
 // can keep importing from queries.ts, while client code imports directly
 // from lib/* to avoid pulling server-only modules.
+import { scoredCitation, scoredResponse, scoredRunVisibility } from "./lib/scored-answers";
 import { CANONICAL_AEO_MODELS } from "./lib/constants";
 import { domainOf } from "./report-queries";
 import type {
@@ -262,7 +263,11 @@ export async function getVisibilityShare(
       })
       .from(schema.aeoCitations)
       .where(
-        and(eq(schema.aeoCitations.orgId, orgId), gte(schema.aeoCitations.createdAt, sinceSec)),
+        and(
+          eq(schema.aeoCitations.orgId, orgId),
+          gte(schema.aeoCitations.createdAt, sinceSec),
+          scoredCitation(),
+        ),
       )
       .groupBy(sql`date`, schema.aeoCitations.entityId)
       .orderBy(sql`date`);
@@ -328,7 +333,11 @@ export async function getBrandMentions(ctx: AppContext, days = 30): Promise<Rank
         ),
       )
       .where(
-        and(eq(schema.aeoCitations.orgId, orgId), gte(schema.aeoCitations.createdAt, sinceSec)),
+        and(
+          eq(schema.aeoCitations.orgId, orgId),
+          gte(schema.aeoCitations.createdAt, sinceSec),
+          scoredCitation(),
+        ),
       )
       .groupBy(
         schema.aeoCitations.entityId,
@@ -402,6 +411,7 @@ export async function getOwnedVsMissingStats(ctx: AppContext): Promise<{
       .from(schema.aeoCitations)
       .where(
         and(
+          scoredCitation(),
           eq(schema.aeoCitations.orgId, orgId),
           gte(schema.aeoCitations.createdAt, Math.floor((Date.now() - 30 * 86400000) / 1000)),
         ),
@@ -467,7 +477,7 @@ export async function getMonitorOverview(ctx: AppContext): Promise<MonitorOvervi
       db
         .select({
           id: schema.aeoVisibilityRuns.id,
-          avgVisibility: schema.aeoVisibilityRuns.avgVisibility,
+          avgVisibility: scoredRunVisibility(),
           completedAt: schema.aeoVisibilityRuns.completedAt,
         })
         .from(schema.aeoVisibilityRuns)
@@ -481,9 +491,10 @@ export async function getMonitorOverview(ctx: AppContext): Promise<MonitorOvervi
     const activeQueries = (activeRow[0] as CountRow | undefined)?.count ?? 0;
     const recentRuns = (runCountRow[0] as CountRow | undefined)?.count ?? 0;
 
-    const rTyped = rRows as RunAggRow[];
+    // Runs with no real answer (sample / failed / skipped engines only) are left out.
+    const rTyped = (rRows as RunAggRow[]).filter((r) => r.avgVisibility != null);
     const avg = rTyped.length
-      ? Math.round(rTyped.reduce((s, r) => s + (r.avgVisibility || 0), 0) / rTyped.length)
+      ? Math.round(rTyped.reduce((s, r) => s + (Number(r.avgVisibility) || 0), 0) / rTyped.length)
       : null;
 
     let lastRunAt: number | null = null;
@@ -690,10 +701,7 @@ export async function getQueryPerformance(
             "date",
           ),
           runs: count(),
-          visibility:
-            sql<number>`round(avg(coalesce(${schema.aeoVisibilityRuns.avgVisibility}, 0)))`.as(
-              "visibility",
-            ),
+          visibility: sql<number>`round(avg(${scoredRunVisibility()}))`.as("visibility"),
         })
         .from(schema.aeoVisibilityRuns)
         .where(runWindow())
@@ -712,6 +720,7 @@ export async function getQueryPerformance(
         .from(schema.aeoCitations)
         .where(
           and(
+            scoredCitation(),
             eq(schema.aeoCitations.orgId, orgId),
             eq(schema.aeoCitations.queryId, queryId),
             gte(schema.aeoCitations.createdAt, since),
@@ -733,14 +742,14 @@ export async function getQueryPerformance(
           schema.aeoVisibilityRuns,
           eq(schema.aeoVisibilityRuns.id, schema.aeoLlmResponses.runId),
         )
-        .where(and(eq(schema.aeoLlmResponses.orgId, orgId), runWindow()))
+        .where(and(eq(schema.aeoLlmResponses.orgId, orgId), runWindow(), scoredResponse()))
         .groupBy(schema.aeoLlmResponses.model)
         .orderBy(asc(schema.aeoLlmResponses.model)),
       db
         .select({
           id: schema.aeoVisibilityRuns.id,
           completedAt: schema.aeoVisibilityRuns.completedAt,
-          avgVisibility: schema.aeoVisibilityRuns.avgVisibility,
+          avgVisibility: scoredRunVisibility(),
         })
         .from(schema.aeoVisibilityRuns)
         .where(runWindow())
@@ -791,10 +800,12 @@ export async function getQueryPerformance(
     // Merge run + citation day buckets into a single chart-friendly series
     const byDate = new Map<string, QueryPerformancePoint>();
     for (const r of dailyRuns as any[]) {
+      // A day with no real answers has no visibility to plot (not 0%).
+      if (r.visibility == null) continue;
       byDate.set(r.date, {
         date: r.date,
         runs: Number(r.runs ?? 0),
-        visibility: Number(r.visibility ?? 0),
+        visibility: Number(r.visibility),
         ownedCitations: 0,
         totalCitations: 0,
       });
@@ -814,7 +825,10 @@ export async function getQueryPerformance(
     const daily = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 
     const totalRuns = daily.reduce((s, d) => s + d.runs, 0);
-    const weightedVis = daily.reduce((s, d) => s + d.visibility * d.runs, 0);
+    // Days whose runs had no real answer carry visibility null: leave them out.
+    const scoredDays = daily.filter((d) => d.visibility != null);
+    const scoredDayRuns = scoredDays.reduce((s, d) => s + d.runs, 0);
+    const weightedVis = scoredDays.reduce((s, d) => s + Number(d.visibility) * d.runs, 0);
 
     const models = (modelRows as any[])
       .map((m) => {
@@ -854,7 +868,7 @@ export async function getQueryPerformance(
       },
       summary: {
         runs: totalRuns,
-        avgVisibility: totalRuns > 0 ? Math.round(weightedVis / totalRuns) : null,
+        avgVisibility: scoredDayRuns > 0 ? Math.round(weightedVis / scoredDayRuns) : null,
         ownedCitations: daily.reduce((s, d) => s + d.ownedCitations, 0),
         totalCitations: daily.reduce((s, d) => s + d.totalCitations, 0),
         lastRunAt: recentRuns[0]?.completedAt != null ? Number(recentRuns[0].completedAt) : null,
@@ -920,7 +934,11 @@ export async function getAeoDashboardData(ctx: AppContext): Promise<AeoDashboard
         .select({ count: count() })
         .from(schema.aeoLlmResponses)
         .where(
-          and(eq(schema.aeoLlmResponses.orgId, orgId), eq(schema.aeoLlmResponses.mention, true)),
+          and(
+            eq(schema.aeoLlmResponses.orgId, orgId),
+            eq(schema.aeoLlmResponses.mention, true),
+            scoredResponse(),
+          ),
         )
         .catch(() => [{} as any]),
       db
@@ -938,7 +956,7 @@ export async function getAeoDashboardData(ctx: AppContext): Promise<AeoDashboard
 
     const lastVisRows = await db
       .select({
-        avgVisibility: schema.aeoVisibilityRuns.avgVisibility,
+        avgVisibility: scoredRunVisibility(),
         completedAt: schema.aeoVisibilityRuns.completedAt,
       })
       .from(schema.aeoVisibilityRuns)
@@ -954,7 +972,7 @@ export async function getAeoDashboardData(ctx: AppContext): Promise<AeoDashboard
     const actRows = await db
       .select({
         prompt: schema.aeoVisibilityRuns.prompt,
-        avgVisibility: schema.aeoVisibilityRuns.avgVisibility,
+        avgVisibility: scoredRunVisibility(),
         completedAt: schema.aeoVisibilityRuns.completedAt,
       })
       .from(schema.aeoVisibilityRuns)
@@ -1030,7 +1048,7 @@ export async function getAeoProgress(ctx: AppContext): Promise<AeoProgress> {
       db
         .select({ count: count() })
         .from(schema.aeoCitations)
-        .where(eq(schema.aeoCitations.orgId, orgId))
+        .where(and(eq(schema.aeoCitations.orgId, orgId), scoredCitation()))
         .catch(() => [{} as any]),
       db
         .select({ count: count() })
@@ -1068,7 +1086,7 @@ export async function getAeoActivity(ctx: AppContext): Promise<ActivityItem[]> {
     const rows = await db
       .select({
         prompt: schema.aeoVisibilityRuns.prompt,
-        avgVisibility: schema.aeoVisibilityRuns.avgVisibility,
+        avgVisibility: scoredRunVisibility(),
         completedAt: schema.aeoVisibilityRuns.completedAt,
       })
       .from(schema.aeoVisibilityRuns)
@@ -1113,7 +1131,7 @@ export async function getAeoAttention(ctx: AppContext): Promise<AttentionItem[]>
       db
         .select({
           prompt: schema.aeoVisibilityRuns.prompt,
-          avgVisibility: schema.aeoVisibilityRuns.avgVisibility,
+          avgVisibility: scoredRunVisibility(),
         })
         .from(schema.aeoVisibilityRuns)
         .where(eq(schema.aeoVisibilityRuns.orgId, orgId))
@@ -1129,7 +1147,7 @@ export async function getAeoAttention(ctx: AppContext): Promise<AttentionItem[]>
             ),
         })
         .from(schema.aeoLlmResponses)
-        .where(eq(schema.aeoLlmResponses.orgId, orgId))
+        .where(and(eq(schema.aeoLlmResponses.orgId, orgId), scoredResponse()))
         .catch(() => [{} as any]),
       db
         .select({
@@ -1139,6 +1157,7 @@ export async function getAeoAttention(ctx: AppContext): Promise<AttentionItem[]>
         .from(schema.aeoCitations)
         .where(
           and(
+            scoredCitation(),
             eq(schema.aeoCitations.orgId, orgId),
             gte(schema.aeoCitations.createdAt, Math.floor((Date.now() - 7 * 86400000) / 1000)),
           ),
@@ -1231,7 +1250,7 @@ export async function getActionRecommendations(ctx: AppContext): Promise<ActionR
       db
         .select({
           queryId: schema.aeoVisibilityRuns.queryId,
-          avgVisibility: schema.aeoVisibilityRuns.avgVisibility,
+          avgVisibility: scoredRunVisibility(),
           prompt: schema.aeoVisibilityRuns.prompt,
           completedAt: schema.aeoVisibilityRuns.completedAt,
         })
@@ -1337,7 +1356,7 @@ export async function getModelsSummary(ctx: AppContext): Promise<ModelSummaryIte
           ),
       })
       .from(schema.aeoLlmResponses)
-      .where(eq(schema.aeoLlmResponses.orgId, orgId))
+      .where(and(eq(schema.aeoLlmResponses.orgId, orgId), scoredResponse()))
       .groupBy(schema.aeoLlmResponses.model);
 
     const realRows = rows || [];
@@ -1407,6 +1426,7 @@ export async function getModelChartRuns(
               mention: schema.aeoLlmResponses.mention,
               latencyMs: schema.aeoLlmResponses.latencyMs,
               simulated: schema.aeoLlmResponses.simulated,
+              providerRoute: schema.aeoLlmResponses.providerRoute,
               // A peek, not the answer: the monitor list is a control surface
               // and full answers for 50 runs would be megabytes over the wire.
               // Truncated in SQL so the bytes never leave the database.
@@ -1431,6 +1451,7 @@ export async function getModelChartRuns(
         mention: boolean | number | null;
         latencyMs?: number | null;
         simulated?: boolean | number | null;
+        providerRoute?: string | null;
         snippet?: string | null;
       }>
     > = {};
@@ -1442,6 +1463,7 @@ export async function getModelChartRuns(
         mention: r.mention,
         latencyMs: r.latencyMs,
         simulated: r.simulated,
+        providerRoute: r.providerRoute ?? null,
         snippet: r.snippet ?? null,
       });
     }
@@ -1465,6 +1487,7 @@ export async function getModelChartRuns(
         mention: !!r.mention,
         latencyMs: r.latencyMs != null ? Number(r.latencyMs) : null,
         simulated: !!r.simulated,
+        providerRoute: r.providerRoute ? String(r.providerRoute) : null,
         snippet: r.snippet ?? null,
       }));
       let ts: string | undefined;
@@ -1808,7 +1831,7 @@ export async function getDashboardKpis(ctx: AppContext): Promise<DashboardKpi[]>
     try {
       const rRaw = await db
         .select({
-          avgVisibility: schema.aeoVisibilityRuns.avgVisibility,
+          avgVisibility: scoredRunVisibility(),
           completedAt: schema.aeoVisibilityRuns.completedAt,
         })
         .from(schema.aeoVisibilityRuns)
@@ -1826,9 +1849,10 @@ export async function getDashboardKpis(ctx: AppContext): Promise<DashboardKpi[]>
     // === Real aggs for avgVis + series (sparks + deltas) strictly from runs table ===
     // reverse() so spark data flows oldest → newest (correct visual trend)
     const visSeries: number[] = recentRuns
+      .filter((r) => r.avgVisibility != null)
       .slice()
       .reverse()
-      .map((r) => Math.round(r.avgVisibility ?? 0));
+      .map((r) => Math.round(Number(r.avgVisibility)));
     const avgVis = visSeries.length
       ? Math.round(visSeries.reduce((s, v) => s + v, 0) / visSeries.length)
       : 0;
@@ -1864,6 +1888,7 @@ export async function getDashboardKpis(ctx: AppContext): Promise<DashboardKpi[]>
         .from(schema.aeoCitations)
         .where(
           and(
+            scoredCitation(),
             eq(schema.aeoCitations.orgId, orgId),
             gte(schema.aeoCitations.createdAt, Math.floor((Date.now() - 30 * 86400000) / 1000)),
           ),
@@ -2004,6 +2029,7 @@ export async function fetchActivityTrend(
       .from(schema.aeoCitations)
       .where(
         and(
+          scoredCitation(),
           eq(schema.aeoCitations.orgId, orgId),
           gte(schema.aeoCitations.createdAt, priorStartSec),
         ),
@@ -2026,7 +2052,7 @@ export async function fetchActivityTrend(
         .from(schema.aeoVisibilityRuns)
         .leftJoin(
           schema.aeoLlmResponses,
-          eq(schema.aeoLlmResponses.runId, schema.aeoVisibilityRuns.id),
+          and(eq(schema.aeoLlmResponses.runId, schema.aeoVisibilityRuns.id), scoredResponse()),
         )
         .where(
           and(
@@ -2521,10 +2547,7 @@ export async function getDashboardSnapshot(ctx: AppContext, days = 30): Promise<
               "date",
             ),
             runs: count(),
-            visibility:
-              sql<number>`round(avg(coalesce(${schema.aeoVisibilityRuns.avgVisibility}, 0)))`.as(
-                "visibility",
-              ),
+            visibility: sql<number>`round(avg(${scoredRunVisibility()}))`.as("visibility"),
           })
           .from(schema.aeoVisibilityRuns)
           .where(runsCurrentWhere)
@@ -2532,10 +2555,7 @@ export async function getDashboardSnapshot(ctx: AppContext, days = 30): Promise<
         db
           .select({
             runs: count(),
-            visibility:
-              sql<number>`round(avg(coalesce(${schema.aeoVisibilityRuns.avgVisibility}, 0)))`.as(
-                "visibility",
-              ),
+            visibility: sql<number>`round(avg(${scoredRunVisibility()}))`.as("visibility"),
           })
           .from(schema.aeoVisibilityRuns)
           .where(runsPrevWhere),
@@ -2551,7 +2571,11 @@ export async function getDashboardSnapshot(ctx: AppContext, days = 30): Promise<
           })
           .from(schema.aeoCitations)
           .where(
-            and(eq(schema.aeoCitations.orgId, orgId), gte(schema.aeoCitations.createdAt, sinceSec)),
+            and(
+              eq(schema.aeoCitations.orgId, orgId),
+              gte(schema.aeoCitations.createdAt, sinceSec),
+              scoredCitation(),
+            ),
           )
           .groupBy(sql`date`),
         db
@@ -2564,6 +2588,7 @@ export async function getDashboardSnapshot(ctx: AppContext, days = 30): Promise<
           .from(schema.aeoCitations)
           .where(
             and(
+              scoredCitation(),
               eq(schema.aeoCitations.orgId, orgId),
               gte(schema.aeoCitations.createdAt, priorSinceSec),
               sql`${schema.aeoCitations.createdAt} < ${sinceSec}`,
@@ -2588,7 +2613,11 @@ export async function getDashboardSnapshot(ctx: AppContext, days = 30): Promise<
             ),
           )
           .where(
-            and(eq(schema.aeoCitations.orgId, orgId), gte(schema.aeoCitations.createdAt, sinceSec)),
+            and(
+              eq(schema.aeoCitations.orgId, orgId),
+              gte(schema.aeoCitations.createdAt, sinceSec),
+              scoredCitation(),
+            ),
           )
           .groupBy(
             schema.aeoCitations.entityId,
@@ -2603,6 +2632,7 @@ export async function getDashboardSnapshot(ctx: AppContext, days = 30): Promise<
           .from(schema.aeoCitations)
           .where(
             and(
+              scoredCitation(),
               eq(schema.aeoCitations.orgId, orgId),
               gte(schema.aeoCitations.createdAt, priorSinceSec),
               sql`${schema.aeoCitations.createdAt} < ${sinceSec}`,
@@ -2623,7 +2653,7 @@ export async function getDashboardSnapshot(ctx: AppContext, days = 30): Promise<
             schema.aeoVisibilityRuns,
             eq(schema.aeoVisibilityRuns.id, schema.aeoLlmResponses.runId),
           )
-          .where(and(eq(schema.aeoLlmResponses.orgId, orgId), runsCurrentWhere))
+          .where(and(eq(schema.aeoLlmResponses.orgId, orgId), runsCurrentWhere, scoredResponse()))
           .groupBy(schema.aeoLlmResponses.model),
         db
           .select({
@@ -2639,7 +2669,7 @@ export async function getDashboardSnapshot(ctx: AppContext, days = 30): Promise<
             schema.aeoVisibilityRuns,
             eq(schema.aeoVisibilityRuns.id, schema.aeoLlmResponses.runId),
           )
-          .where(and(eq(schema.aeoLlmResponses.orgId, orgId), runsPrevWhere))
+          .where(and(eq(schema.aeoLlmResponses.orgId, orgId), runsPrevWhere, scoredResponse()))
           .groupBy(schema.aeoLlmResponses.model),
         db
           .select({
@@ -2673,7 +2703,9 @@ export async function getDashboardSnapshot(ctx: AppContext, days = 30): Promise<
     }
 
     const runCount = (runDays as any[]).reduce((s, r) => s + (Number(r.runs) || 0), 0);
-    const runDayRows = runDays as any[];
+    // Days with no real answers (visibility null) don't drag the average to 0.
+    const runDayRows = (runDays as any[]).filter((r) => r.visibility != null);
+    const scoredRunCount = runDayRows.reduce((s, r) => s + (Number(r.runs) || 0), 0);
     const weightedVis = runDayRows.reduce(
       (s, r) => s + (Number(r.visibility) || 0) * (Number(r.runs) || 0),
       0,
@@ -2733,7 +2765,7 @@ export async function getDashboardSnapshot(ctx: AppContext, days = 30): Promise<
       days: d,
       runs: {
         count: runCount,
-        avgVisibility: runCount > 0 ? Math.round(weightedVis / runCount) : null,
+        avgVisibility: scoredRunCount > 0 ? Math.round(weightedVis / scoredRunCount) : null,
         prevAvgVisibility: prevRunCount > 0 ? Number((runPrev as any[])[0]?.visibility ?? 0) : null,
         dailyVisibility,
       },
@@ -2811,10 +2843,7 @@ export async function getQueryLeaderboard(
         .select({
           queryId: schema.aeoVisibilityRuns.queryId,
           runs: count(),
-          visibility:
-            sql<number>`round(avg(coalesce(${schema.aeoVisibilityRuns.avgVisibility}, 0)))`.as(
-              "visibility",
-            ),
+          visibility: sql<number>`round(avg(${scoredRunVisibility()}))`.as("visibility"),
         })
         .from(schema.aeoVisibilityRuns)
         .where(
@@ -2830,10 +2859,7 @@ export async function getQueryLeaderboard(
           date: sql<string>`strftime('%Y-%m-%d', ${schema.aeoVisibilityRuns.completedAt}, 'unixepoch')`.as(
             "date",
           ),
-          visibility:
-            sql<number>`round(avg(coalesce(${schema.aeoVisibilityRuns.avgVisibility}, 0)))`.as(
-              "visibility",
-            ),
+          visibility: sql<number>`round(avg(${scoredRunVisibility()}))`.as("visibility"),
         })
         .from(schema.aeoVisibilityRuns)
         .where(
@@ -2853,7 +2879,11 @@ export async function getQueryLeaderboard(
         })
         .from(schema.aeoCitations)
         .where(
-          and(eq(schema.aeoCitations.orgId, orgId), gte(schema.aeoCitations.createdAt, sinceSec)),
+          and(
+            eq(schema.aeoCitations.orgId, orgId),
+            gte(schema.aeoCitations.createdAt, sinceSec),
+            scoredCitation(),
+          ),
         )
         .groupBy(schema.aeoCitations.queryId),
       db
@@ -2869,7 +2899,10 @@ export async function getQueryLeaderboard(
     const runMap = new Map(
       (runAgg as any[]).map((r) => [
         String(r.queryId),
-        { runs: Number(r.runs) || 0, visibility: Number(r.visibility) || 0 },
+        {
+          runs: Number(r.runs) || 0,
+          visibility: r.visibility == null ? null : Number(r.visibility),
+        },
       ]),
     );
     const citeMap = new Map(

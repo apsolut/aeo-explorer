@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { AeoModelsConfig } from "@/features/aeo/components/aeo-models-config";
+import { RecentEngineErrors } from "@/features/aeo/components/recent-engine-errors";
+import { type EngineErrorKind, getRecentEngineErrors } from "@/features/aeo/engine-errors";
 import {
   CANONICAL_AEO_MODELS,
   getAeoAiConfig,
@@ -14,10 +16,16 @@ import { Button } from "@/shared/components/ui/button";
 
 export default async function AiModelsSettingsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgSlug: string }>;
+  searchParams?: Promise<{ errPage?: string; errKind?: string; errEngine?: string }>;
 }) {
-  const { orgSlug } = await params;
+  const [{ orgSlug }, sp] = await Promise.all([
+    params,
+    searchParams ??
+      Promise.resolve({} as { errPage?: string; errKind?: string; errEngine?: string }),
+  ]);
   const ctx = await getAppContext(orgSlug);
 
   // Members can curate brands and prompts but must not reach provider
@@ -35,9 +43,18 @@ export default async function AiModelsSettingsPage({
     );
   }
 
-  const [rawAiConfig, effectiveModels] = await Promise.all([
+  // Engine errors: bounded to 10 per page, filterable by kind and engine.
+  const errKind: EngineErrorKind | "all" =
+    sp.errKind === "failed" || sp.errKind === "skipped" ? sp.errKind : "all";
+  const errEngine = sp.errEngine?.trim() ? sp.errEngine.trim().slice(0, 100) : null;
+  const errPage = Math.max(1, Number.parseInt(sp.errPage ?? "1", 10) || 1);
+
+  const [rawAiConfig, effectiveModels, engineErrors] = await Promise.all([
     getAeoAiConfig(ctx).catch(() => null),
     getEffectiveAeoModels(ctx).catch(() => [...CANONICAL_AEO_MODELS]),
+    getRecentEngineErrors(ctx, { page: errPage, kind: errKind, model: errEngine }).catch(
+      () => null,
+    ),
   ]);
 
   // Use central sanitizer (queries.ts) — guarantees booleans for keys. Never secrets to client.
@@ -66,9 +83,19 @@ export default async function AiModelsSettingsPage({
         </ErrorBoundary>
       </div>
 
+      {engineErrors ? (
+        <RecentEngineErrors
+          data={engineErrors}
+          orgSlug={orgSlug}
+          kind={errKind}
+          model={errEngine}
+        />
+      ) : null}
+
       <p className="text-xs text-muted-foreground">
         Keys are encrypted at rest and never leave the server. Without any key, visibility checks
-        run on the built-in simulator and results are labeled as simulated.
+        skip each engine and record it as &quot;Skipped: no AI account key&quot;; no simulated
+        answer is stored.
       </p>
     </div>
   );

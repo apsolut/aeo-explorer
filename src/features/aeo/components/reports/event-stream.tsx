@@ -167,7 +167,7 @@ export function EventStream({
                     ) : null}
                     {e.simulated ? (
                       <Badge variant="outline" className="px-1.5 py-0 text-xs">
-                        sample data
+                        sample answer
                       </Badge>
                     ) : null}
                   </p>

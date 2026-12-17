@@ -178,3 +178,58 @@ describe("persistVisibilityRun", () => {
     for (const c of await db.select().from(schema.aeoLlmResponses)) expect(c.orgId).toBe(ORG);
   });
 });
+
+describe("persistVisibilityRun scoring excludes non-answers", () => {
+  it("scores only real answers when some engines failed or were skipped", async () => {
+    const r = await persistVisibilityRun(db, {
+      ...base,
+      modelResults: [
+        response({ model: "gpt-5.5", mention: true, snippet: "Claude Code is great." }),
+        response({
+          model: "claude",
+          mention: false,
+          snippet: "Engine failed: API key invalid or expired",
+          providerRoute: "failed:API key invalid or expired",
+        }),
+        response({
+          model: "gemini",
+          mention: false,
+          snippet: "Skipped: no AI account key",
+          providerRoute: "skipped:no AI account key",
+        }),
+        response({ model: "grok", mention: false, snippet: "Cursor is popular.", simulated: true }),
+      ],
+    });
+    // 1 mention out of 1 real answer.
+    expect(r.visibility).toBe(100);
+    const [run] = await db
+      .select()
+      .from(schema.aeoVisibilityRuns)
+      .where(eq(schema.aeoVisibilityRuns.id, r.runId as string));
+    expect(Number(run?.avgVisibility)).toBe(100);
+    // Failed/skipped/sample rows are still stored (so the UI can show them)…
+    const rows = await db.select().from(schema.aeoLlmResponses);
+    expect(rows).toHaveLength(4);
+    // …and keep their outcome marker.
+    expect(rows.map((x) => x.providerRoute).sort()).toEqual(
+      [null, "failed:API key invalid or expired", null, "skipped:no AI account key"].sort(),
+    );
+  });
+
+  it("stores no score when no engine produced a real answer", async () => {
+    const r = await persistVisibilityRun(db, {
+      ...base,
+      modelResults: [
+        response({
+          model: "gpt-5.5",
+          snippet: "Skipped: no AI account key",
+          providerRoute: "skipped:no AI account key",
+        }),
+        response({ model: "claude", snippet: "sample", simulated: true }),
+      ],
+    });
+    expect(r.visibility).toBeNull();
+    const [run] = await db.select().from(schema.aeoVisibilityRuns);
+    expect(run?.avgVisibility ?? null).toBeNull();
+  });
+});

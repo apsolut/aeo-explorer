@@ -25,6 +25,7 @@ import {
 } from "@/features/aeo/lib/constants";
 import type { AeoCadence } from "@/features/aeo/lib/constants";
 import type { EntityTerms } from "@/features/aeo/lib/mention-context";
+import { engineOutcome, isScoredAnswer, outcomeLabel } from "@/features/aeo/lib/engine-outcome";
 import { EmptyState, ErrorBoundary, RelativeTime, Spinner } from "@/shared/components";
 import { ConfirmDialog } from "@/shared/components/forms/confirm-dialog";
 import { Badge } from "@/shared/components/ui/badge";
@@ -51,6 +52,8 @@ export type ModelResult = {
   snippet: string;
   latencyMs?: number;
   simulated?: boolean;
+  /** Route, or "failed:<reason>" / "skipped:<reason>" (see lib/engine-outcome). */
+  providerRoute?: string | null;
 };
 
 export type RunResult = {
@@ -59,7 +62,8 @@ export type RunResult = {
   prompt: string;
   timestamp: string;
   models: ModelResult[];
-  visibility: number;
+  /** null when no engine in the run produced a real answer. */
+  visibility: number | null;
 };
 
 /**
@@ -79,14 +83,19 @@ function convertServerRun(
         snippet: typeof m?.snippet === "string" ? m.snippet : "",
         latencyMs: m?.latencyMs != null ? Number(m.latencyMs) : undefined,
         simulated: !!m?.simulated,
+        providerRoute: typeof m?.providerRoute === "string" ? m.providerRoute : null,
       }))
     : [];
-  const vis =
-    models.length > 0
+  // Only real answers are scored; sample / failed / skipped engines are left out.
+  const scoredModels = models.filter((m) => isScoredAnswer(m));
+  const vis: number | null =
+    scoredModels.length > 0
       ? Math.round(
-          (models.filter((m: { mention?: boolean }) => m.mention).length / models.length) * 100,
+          (scoredModels.filter((m: { mention?: boolean }) => m.mention).length /
+            scoredModels.length) *
+            100,
         )
-      : 0;
+      : null;
   const runIdPart = r?.id ? String(r.id) : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   return {
     id: `run-${runIdPart}`,
@@ -640,7 +649,10 @@ export function QueryMonitorPanel({
                     {running && <span className="text-muted-foreground">running…</span>}
                     {latest && !running && (
                       <span>
-                        last: <b>{latest.visibility}%</b>
+                        last:{" "}
+                        <b>
+                          {latest.visibility != null ? `${latest.visibility}%` : "no real answers"}
+                        </b>
                       </span>
                     )}
                     {!running &&
@@ -717,11 +729,14 @@ export function QueryMonitorPanel({
                               ? "bg-good-soft text-good"
                               : "bg-muted text-muted-foreground",
                           )}
-                          title={mr.simulated ? "Sample answer (simulated)" : undefined}
+                          title={outcomeLabel(mr) ?? undefined}
                         >
                           {engineName(mr.model)}
-                          <span>{mr.mention ? "· mentions you" : "· no mention"}</span>
-                          {mr.simulated ? <span className="font-normal">(sample)</span> : null}
+                          {isScoredAnswer(mr) ? (
+                            <span>{mr.mention ? "· mentions you" : "· no mention"}</span>
+                          ) : (
+                            <span className="font-normal">· {outcomeLabel(mr)}</span>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -742,12 +757,16 @@ export function QueryMonitorPanel({
                             <li key={`peek-${mr.model}`} className="text-xs">
                               <span className="text-xs font-bold text-muted-foreground">
                                 {engineName(mr.model)}
+                                {!isScoredAnswer(mr) ? ` · ${outcomeLabel(mr)}` : ""}
                               </span>
-                              <AnswerText
-                                text={mr.snippet}
-                                entities={entities}
-                                className="leading-snug break-words text-foreground/80"
-                              />
+                              {engineOutcome(mr) === "failed" ||
+                              engineOutcome(mr) === "skipped" ? null : (
+                                <AnswerText
+                                  text={mr.snippet}
+                                  entities={entities}
+                                  className="leading-snug break-words text-foreground/80"
+                                />
+                              )}
                             </li>
                           ))}
                       </ul>

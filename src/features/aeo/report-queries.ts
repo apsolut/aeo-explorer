@@ -3,6 +3,11 @@ import "server-only";
 import { and, count, desc, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { extractUrls, hostOf } from "@/features/aeo/lib/citation-urls";
 import { entityTermsOf, mentionStats, type EntityTerms } from "@/features/aeo/lib/mention-context";
+import {
+  scoredCitation,
+  scoredResponse,
+  scoredRunVisibility,
+} from "@/features/aeo/lib/scored-answers";
 import * as schema from "@/lib/db/schema";
 import type { AppContext } from "@/lib/tenancy/context";
 import { getOrgDb } from "@/lib/tenancy/db";
@@ -71,7 +76,7 @@ export type VisibilityFacets = {
 async function citationScope(ctx: AppContext, filters: AnalyticsQueryFilters) {
   const db = getOrgDb(ctx);
   const orgId = ctx.org.id;
-  const scope = [eq(schema.aeoCitations.orgId, orgId)];
+  const scope = [eq(schema.aeoCitations.orgId, orgId), scoredCitation()];
 
   if (filters.model) scope.push(eq(schema.aeoCitations.model, filters.model));
   if (filters.entityId) scope.push(eq(schema.aeoCitations.entityId, filters.entityId));
@@ -187,10 +192,7 @@ export async function getTopicBreakdown(ctx: AppContext, days = 30): Promise<Top
         .select({
           queryId: schema.aeoVisibilityRuns.queryId,
           runs: count(),
-          visibility:
-            sql<number>`round(avg(coalesce(${schema.aeoVisibilityRuns.avgVisibility}, 0)))`.as(
-              "visibility",
-            ),
+          visibility: sql<number>`round(avg(${scoredRunVisibility()}))`.as("visibility"),
         })
         .from(schema.aeoVisibilityRuns)
         .where(
@@ -210,7 +212,11 @@ export async function getTopicBreakdown(ctx: AppContext, days = 30): Promise<Top
         })
         .from(schema.aeoCitations)
         .where(
-          and(eq(schema.aeoCitations.orgId, orgId), gte(schema.aeoCitations.createdAt, sinceSec)),
+          and(
+            eq(schema.aeoCitations.orgId, orgId),
+            gte(schema.aeoCitations.createdAt, sinceSec),
+            scoredCitation(),
+          ),
         )
         .groupBy(schema.aeoCitations.queryId),
     ]);
@@ -423,7 +429,7 @@ export async function getBrandTable(
             eq(schema.aeoCompetitors.entityId, schema.aeoCitations.entityId),
           ),
         )
-        .where(and(...scope, gte(schema.aeoCitations.createdAt, sinceSec)))
+        .where(and(...scope, gte(schema.aeoCitations.createdAt, sinceSec), scoredCitation()))
         .groupBy(
           schema.aeoCitations.entityId,
           schema.aeoCitations.isOwned,
@@ -439,6 +445,7 @@ export async function getBrandTable(
         .where(
           and(
             ...scope,
+            scoredCitation(),
             gte(schema.aeoCitations.createdAt, priorSinceSec),
             sql`${schema.aeoCitations.createdAt} < ${sinceSec}`,
           ),
@@ -542,7 +549,7 @@ export async function getActivityEvents(
         id: schema.aeoVisibilityRuns.id,
         queryId: schema.aeoVisibilityRuns.queryId,
         prompt: schema.aeoVisibilityRuns.prompt,
-        avgVisibility: schema.aeoVisibilityRuns.avgVisibility,
+        avgVisibility: scoredRunVisibility(),
         completedAt: schema.aeoVisibilityRuns.completedAt,
       })
       .from(schema.aeoVisibilityRuns)
@@ -594,7 +601,7 @@ export async function getActivityEvents(
           id: schema.aeoVisibilityRuns.id,
           queryId: schema.aeoVisibilityRuns.queryId,
           prompt: schema.aeoVisibilityRuns.prompt,
-          avgVisibility: schema.aeoVisibilityRuns.avgVisibility,
+          avgVisibility: scoredRunVisibility(),
           completedAt: schema.aeoVisibilityRuns.completedAt,
         })
         .from(schema.aeoVisibilityRuns)
@@ -648,7 +655,11 @@ export async function getActivityEvents(
         // filter here can drop the citations of a run that IS in view and make
         // its brands look like they vanished.
         .where(
-          and(eq(schema.aeoCitations.orgId, orgId), inArray(schema.aeoCitations.runId, allRunIds)),
+          and(
+            eq(schema.aeoCitations.orgId, orgId),
+            inArray(schema.aeoCitations.runId, allRunIds),
+            scoredCitation(),
+          ),
         )
         .limit(20000),
       db
@@ -853,9 +864,7 @@ export async function getActivityStats(ctx: AppContext, days = 30): Promise<Acti
       db
         .select({
           runs: count(),
-          visibility: sql<number>`round(avg(${schema.aeoVisibilityRuns.avgVisibility}))`.as(
-            "visibility",
-          ),
+          visibility: sql<number>`round(avg(${scoredRunVisibility()}))`.as("visibility"),
           queries: sql<number>`count(distinct ${schema.aeoVisibilityRuns.queryId})`.as("queries"),
         })
         .from(schema.aeoVisibilityRuns)
@@ -868,9 +877,7 @@ export async function getActivityStats(ctx: AppContext, days = 30): Promise<Acti
       db
         .select({
           runs: count(),
-          visibility: sql<number>`round(avg(${schema.aeoVisibilityRuns.avgVisibility}))`.as(
-            "visibility",
-          ),
+          visibility: sql<number>`round(avg(${scoredRunVisibility()}))`.as("visibility"),
         })
         .from(schema.aeoVisibilityRuns)
         .where(
@@ -1058,6 +1065,7 @@ export async function getUncitedPrompts(
 
     const citationScope = [
       eq(schema.aeoCitations.orgId, orgId),
+      scoredCitation(),
       eq(schema.aeoVisibilityRuns.orgId, orgId),
       eq(schema.aeoQueries.orgId, orgId),
       gte(schema.aeoVisibilityRuns.completedAt, sinceSec),
@@ -1258,6 +1266,7 @@ export async function getGapSources(
       eq(schema.aeoVisibilityRuns.orgId, orgId),
       eq(schema.aeoQueries.orgId, orgId),
       eq(schema.aeoLlmResponses.mention, false),
+      scoredResponse(),
       gte(schema.aeoVisibilityRuns.completedAt, sinceSec),
     ];
     if (filters.model) responseScope.push(eq(schema.aeoLlmResponses.model, filters.model));
