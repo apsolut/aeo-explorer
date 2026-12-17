@@ -273,7 +273,7 @@ export const runAllActiveQueries = orgAction(
 
         // Retention hook: alert owners when this query's visibility meaningfully
         // dropped vs its previous run (best-effort + idempotent per run).
-        if (newRunId) {
+        if (newRunId && vis != null) {
           const { maybeNotifyVisibilityDrop } = await import("./visibility-alerts");
           await maybeNotifyVisibilityDrop(db, {
             orgId: ctx.org.id,
@@ -501,7 +501,7 @@ export const runSingleAeoQuery = orgAction(
       });
 
       // Retention hook: alert owners on a meaningful drop (best-effort + idempotent).
-      if (newRunId) {
+      if (newRunId && vis != null) {
         const { maybeNotifyVisibilityDrop } = await import("./visibility-alerts");
         await maybeNotifyVisibilityDrop(db, {
           orgId: ctx.org.id,

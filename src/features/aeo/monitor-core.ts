@@ -17,6 +17,15 @@ import { env } from "@/lib/config/env";
 import type { Db } from "@/lib/db/client";
 import { aeoRunBlockedReason, recordUsage } from "@/lib/ai/usage"; // fail-closed spend gate + metering for the raw monitor path
 import { isProtectedOrg, keyGateBlockedReason } from "./lib/demo-orgs";
+import {
+  failedRoute,
+  NO_KEY_REASON,
+  NO_ROUTE_REASON,
+  providerErrorStatus,
+  sanitizeProviderError,
+  simulatorOptIn,
+  skippedRoute,
+} from "./lib/engine-outcome";
 import { persistVisibilityRun } from "./persist-run";
 import { aeoAiConfigs, aeoCompetitors, aeoQueries, aeoVisibilityRuns } from "@/lib/db/schema";
 import { decryptKey } from "@/lib/security/encrypt";
@@ -54,6 +63,38 @@ const MIN_USABLE_ANSWER_CHARS = 40;
 export { computeVisibility, detectMentionedEntities, termAppearsIn } from "./lib/detect";
 
 /**
+ * No real answer was obtained for this engine.
+ *
+ * Production NEVER stores simulator output here: the engine is recorded as
+ * failed (provider error) or skipped (no usable key / route), with a short
+ * sanitized reason, and excluded from scores. The simulator is kept only for
+ * explicit local-dev opt-in (AEO_SIMULATOR_ENABLED=true outside production)
+ * and for tests / seed scripts that call simulateLlmResponse directly.
+ */
+function unavailableEngineResult(
+  kind: "failed" | "skipped",
+  reason: string,
+  prompt: string,
+  model: string,
+  ownedName: string,
+  rivals: Array<{ entityId: string; name: string; aliases?: string[] }>,
+) {
+  if (simulatorOptIn()) {
+    return { ...simulateLlmResponse(prompt, model, ownedName, rivals), outcome: "sample" as const };
+  }
+  const label = kind === "failed" ? "Engine failed" : "Skipped";
+  return {
+    model,
+    mention: false,
+    snippet: `${label}: ${reason}`,
+    latencyMs: 0,
+    simulated: false,
+    outcome: kind,
+    providerRoute: kind === "failed" ? failedRoute(reason) : skippedRoute(reason),
+  };
+}
+
+/**
  * Attempt REAL LLM call for AEO visibility run using BYOK (per-org) keys or env fallbacks.
  * (See actions.ts for full routing/BYOK audit notes.)
  */
@@ -80,6 +121,8 @@ export async function getAeoLlmResponse(
   snippet: string;
   latencyMs: number;
   simulated: boolean;
+  /** "failed" / "skipped" when no real answer was obtained (see lib/engine-outcome). */
+  outcome?: "answered" | "sample" | "failed" | "skipped";
   /** What the provider says it ran — the resolved route, not our label. */
   providerModel?: string;
   /** How it was called: "openrouter" or "direct:<provider>". */
@@ -105,9 +148,13 @@ export async function getAeoLlmResponse(
   );
 
   if (!hasAnyKey) {
-    return simulateLlmResponse(prompt, model, ownedName, _rivals);
+    console.warn(
+      `[AEO] no AI provider key available for engine ${model} — recording the engine as skipped (${NO_KEY_REASON}).`,
+    );
+    return unavailableEngineResult("skipped", NO_KEY_REASON, prompt, model, ownedName, _rivals);
   }
 
+  let providerRouteForLog = "unresolved";
   try {
     const start = Date.now();
     const l = model.toLowerCase();
@@ -205,9 +252,13 @@ export async function getAeoLlmResponse(
       llm = orouter(orSlug);
       providerRoute = "openrouter";
     } else {
-      return simulateLlmResponse(prompt, model, ownedName, _rivals);
+      console.warn(
+        `[AEO] no usable provider route for engine ${model} — recording the engine as skipped.`,
+      );
+      return unavailableEngineResult("skipped", NO_ROUTE_REASON, prompt, model, ownedName, _rivals);
     }
 
+    providerRouteForLog = providerRoute;
     const result = await generateText({
       model: llm,
       // Length is steered by the (user-visible) style instruction, never by a
@@ -296,18 +347,18 @@ export async function getAeoLlmResponse(
       snippet: snippet || "No clear recommendation in response.",
       latencyMs,
       simulated: false,
+      outcome: "answered" as const,
       providerModel: servedBy ?? undefined,
       providerRoute,
     };
   } catch (err) {
-    const safeErr = env.NODE_ENV === "production" ? undefined : String(err).slice(0, 200);
+    const reason = sanitizeProviderError(err);
+    const status = providerErrorStatus(err);
     console.error(
-      "[AEO] generateText failed for model",
-      model,
-      "â€” falling back to simulation",
-      safeErr,
+      `[AEO] generateText failed for engine "${model}" via ${providerRouteForLog}` +
+        `${status != null ? ` (HTTP ${status})` : ""}: ${reason} — recording this engine as failed; no simulator answer is stored.`,
     );
-    return simulateLlmResponse(prompt, model, ownedName, _rivals);
+    return unavailableEngineResult("failed", reason, prompt, model, ownedName, _rivals);
   }
 }
 
@@ -449,6 +500,25 @@ export async function runAeoMonitorRaw(
     }
   } catch {} // SEC-30: best-effort ai-config load in raw; default CANONICAL; uses passed db (getOrgDb seam from caller); Turso remote.
 
+  // Workspace default answer style (Settings → AI accounts). Read separately and
+  // best-effort, like getAeoAiConfig: the column arrived with migration 0024, and
+  // a missing column must not drop the keys/models loaded above. Without this
+  // read, scheduled runs always fell back to "short" whatever the saved default.
+  if (cfg) {
+    try {
+      const [styleRow] = await db
+        .select({ v: aeoAiConfigs.defaultAnswerStyle })
+        .from(aeoAiConfigs)
+        .where(eq(aeoAiConfigs.orgId, orgId))
+        .limit(1);
+      const v = styleRow?.v;
+      (cfg as { defaultAnswerStyle?: string | null }).defaultAnswerStyle =
+        v === "spartan" || v === "short" || v === "detailed" || v === "raw" ? v : null;
+    } catch {
+      /* column not migrated yet — scheduled runs use the default style */
+    }
+  }
+
   // Same BYOK rule as the interactive paths. A scheduled sandbox run with no
   // key of its own stops here instead of quietly spending the platform's.
   if (keyGateBlockedReason(orgId, cfg)) {
@@ -532,7 +602,7 @@ export async function runAeoMonitorRaw(
       // Retention hook: alert owners on a meaningful drop (best-effort + idempotent).
       // This is the path scheduled (cron) runs take â€” the alert is what brings
       // users back when a daily check finds their visibility slipping.
-      if (newRunId) {
+      if (newRunId && v != null) {
         const { maybeNotifyVisibilityDrop } = await import("./visibility-alerts");
         await maybeNotifyVisibilityDrop(db, {
           orgId,

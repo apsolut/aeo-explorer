@@ -21,10 +21,12 @@ export function SampleDataBanner({ quality, orgSlug }: { quality: DataQuality; o
     return (
       <Alert data-testid="sample-data-banner">
         <FlaskConical strokeWidth={1.75} />
-        <AlertTitle>Preview answers are simulated in this workspace</AlertTitle>
+        <AlertTitle>No AI account is connected to this workspace</AlertTitle>
         <AlertDescription>
-          No AI account is connected to this workspace yet, so these answers are simulated to show
-          how the app works. Connect an AI account to run real checks.
+          Without an AI account key, visibility checks skip each engine and record it as
+          &quot;Skipped: no AI account key&quot; instead of storing an answer. Older simulated
+          answers stay labeled &quot;sample answer&quot; and are not counted in scores. Connect an
+          AI account to run real checks.
         </AlertDescription>
         {/* Below the text (not the absolute AlertAction slot), so on phones the
             button never squeezes the copy into a narrow column. */}
@@ -43,7 +45,8 @@ export function SampleDataBanner({ quality, orgSlug }: { quality: DataQuality; o
       <p className="text-xs text-muted-foreground" data-testid="sample-data-note">
         <FlaskConical className="mr-1 inline size-3 align-[-2px]" strokeWidth={1.75} />
         {simulatedResponses} of {totalResponses} saved answers are simulated, from before you
-        connected an AI account. Charts include them until new checks replace them.
+        connected an AI account. They are labeled &quot;sample answer&quot; and are not counted in
+        scores.
       </p>
     );
   }
