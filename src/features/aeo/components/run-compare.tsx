@@ -2,7 +2,9 @@
 
 import { ArrowLeftRight } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
+import { FormattedAnswer } from "@/features/aeo/components/answer-markdown";
 import { entityLabel } from "@/features/aeo/components/answer-text";
+import { looksLikeMarkdown, stripMarkdownForPreview } from "@/features/aeo/lib/answer-markdown";
 import { type DiffSegment, diffUrls, diffWords } from "@/features/aeo/lib/answer-diff";
 import { hostOf } from "@/features/aeo/lib/citation-urls";
 import { type EntityTerms, mentionStats } from "@/features/aeo/lib/mention-context";
@@ -28,12 +30,42 @@ export interface CompareRun {
   avgVisibility: number | null;
 }
 
-function AnswerPlain({ text }: { text: string }) {
-  return (
-    <p className="break-words text-[13px] leading-snug text-foreground/90">
-      {text ? `“${text}”` : "(empty answer)"}
-    </p>
-  );
+function AnswerPlain({ text, entities }: { text: string; entities: EntityTerms[] }) {
+  if (!text) {
+    return (
+      <p className="break-words text-[13px] leading-snug text-foreground/90">(empty answer)</p>
+    );
+  }
+  // Markdown answers (tables, lists, bold…) render formatted, with brand
+  // highlights; plain prose keeps its quoted verbatim look.
+  if (looksLikeMarkdown(text)) {
+    return (
+      <FormattedAnswer
+        text={text}
+        entities={entities}
+        className="text-[13px] leading-snug text-foreground/90"
+      />
+    );
+  }
+  return <p className="break-words text-[13px] leading-snug text-foreground/90">{`“${text}”`}</p>;
+}
+
+/**
+ * The word diff splits on whitespace, so newlines are gone and markdown can't
+ * be re-rendered as blocks. Strip the markers per word instead, so the diff
+ * reads as text rather than `|---|` / `**` noise. Words that were only a
+ * marker disappear.
+ */
+function cleanDiffSegments(segments: DiffSegment[]): DiffSegment[] {
+  return segments
+    .map((seg) => ({
+      ...seg,
+      // Separator rows / pipes glued to neighbouring words by the whitespace split.
+      text: /^[|\s:-]*$/.test(seg.text)
+        ? ""
+        : stripMarkdownForPreview(seg.text.replace(/\|/g, " ")),
+    }))
+    .filter((seg) => seg.text.length > 0);
 }
 
 function DiffSpan({ seg }: { seg: DiffSegment }) {
@@ -307,9 +339,9 @@ export function RunCompare({
                           )}
                         </div>
                         {segments && i === 1 ? (
-                          <AnswerDiff segments={segments} />
+                          <AnswerDiff segments={cleanDiffSegments(segments)} />
                         ) : (
-                          <AnswerPlain text={v.text} />
+                          <AnswerPlain text={v.text} entities={entities} />
                         )}
                       </>
                     ) : (

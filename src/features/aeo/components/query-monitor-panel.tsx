@@ -16,7 +16,7 @@ import {
   updateAeoQuery,
 } from "@/features/aeo/actions";
 import { AnswerStyleSelect } from "@/features/aeo/components/answer-style-select";
-import { AnswerText } from "@/features/aeo/components/answer-text";
+import { FormattedAnswer } from "@/features/aeo/components/answer-markdown";
 import { QueryEditDialog } from "@/features/aeo/components/query-edit-dialog";
 import {
   type AnswerStyle,
@@ -761,10 +761,10 @@ export function QueryMonitorPanel({
                               </span>
                               {engineOutcome(mr) === "failed" ||
                               engineOutcome(mr) === "skipped" ? null : (
-                                <AnswerText
+                                <FormattedAnswer
                                   text={mr.snippet}
                                   entities={entities}
-                                  className="leading-snug break-words text-foreground/80"
+                                  className="text-xs leading-snug break-words text-foreground/80"
                                 />
                               )}
                             </li>

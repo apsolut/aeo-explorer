@@ -145,6 +145,73 @@ export function looksLikeMarkdown(text: string): boolean {
     /^\s{0,3}\d{1,3}[.)]\s/m.test(src) ||
     /\*\*[^*\n]+\*\*/.test(src) ||
     /\[[^\]]+\]\(https?:\/\//.test(src) ||
-    /^\s{0,3}```/m.test(src)
+    /^\s{0,3}```/m.test(src) ||
+    /^\s{0,3}~~~/m.test(src) ||
+    // GFM tables: a header row followed by a |---|:--:| delimiter row.
+    /^\s{0,3}\|?.*\|.*\n\s{0,3}\|?\s*:?-{1,}:?\s*\|/m.test(src) ||
+    /^\s{0,3}>\s?\S/m.test(src) ||
+    /^\s{0,3}([-*_])(\s*\1){2,}\s*$/m.test(src) ||
+    /~~[^~\n]+~~/.test(src)
   );
+}
+
+/**
+ * Markdown → readable plain text for compact previews and peeks, where the
+ * formatting can't be shown and raw markers (`|---|`, `##`, `**`, `[a](b)`)
+ * are pure noise. Lossy on purpose; full views render the real markdown.
+ */
+export function stripMarkdownForPreview(text: string): string {
+  let s = String(text ?? "");
+  if (!s) return "";
+  s = s.replace(/\r\n?/g, "\n");
+  // Fenced code: drop the fence lines, keep the code.
+  s = s.replace(/^\s{0,3}(?:`{3,}|~{3,})[^\n]*$/gm, "");
+  // Images → alt text; links → label.
+  s = s.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1");
+  s = s.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+  s = s.replace(/<((?:https?|mailto):[^>\s]+)>/g, "$1");
+  const out: string[] = [];
+  for (const raw of s.split("\n")) {
+    let line = raw;
+    // Table delimiter rows (|---|:--:|) carry no content.
+    if (line.includes("-") && /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/.test(line)) {
+      continue;
+    }
+    // Horizontal rules.
+    if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) continue;
+    // Table rows: cells joined with a middle dot.
+    const trimmed = line.trim();
+    if (
+      (trimmed.startsWith("|") && trimmed.endsWith("|") && trimmed.length > 1) ||
+      /^[^|\n]+\|[^|\n]+\|/.test(trimmed)
+    ) {
+      const cells = trimmed
+        .replace(/^\|/, "")
+        .replace(/\|$/, "")
+        .split(/(?<!\\)\|/)
+        .map((c) => c.trim())
+        .filter((c) => c.length > 0);
+      line = cells.join(" · ");
+    }
+    line = line.replace(/^\s{0,3}#{1,6}\s+/, "").replace(/\s+#+\s*$/, "");
+    line = line.replace(/^(\s*>\s?)+/, "");
+    line = line.replace(/^\s*[-*+•]\s+(\[([ xX])\]\s+)?/, "");
+    line = line.replace(/^\s*\d{1,3}[.)]\s+/, "");
+    out.push(line.trim());
+  }
+  s = out.join("\n");
+  // Emphasis / inline code markers.
+  s = s.replace(/\*\*\*([^*\n]+)\*\*\*/g, "$1");
+  s = s.replace(/\*\*([^*\n]+)\*\*/g, "$1");
+  s = s.replace(/__([^_\n]+)__/g, "$1");
+  s = s.replace(/~~([^~\n]+)~~/g, "$1");
+  s = s.replace(/(^|[^\w*])\*([^*\s][^*\n]*?)\*(?![\w*])/g, "$1$2");
+  s = s.replace(/(^|[^\w_])_([^_\s][^_\n]*?)_(?![\w_])/g, "$1$2");
+  s = s.replace(/`+([^`\n]*)`+/g, "$1");
+  return s
+    .split("\n")
+    .map((l) => l.replace(/[ \t]+/g, " ").trim())
+    .filter((l) => l.length > 0)
+    .join(" ")
+    .trim();
 }

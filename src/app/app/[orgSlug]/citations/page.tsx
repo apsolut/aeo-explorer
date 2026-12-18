@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AnswerText } from "@/features/aeo/components/answer-text";
 import { FormattedAnswer } from "@/features/aeo/components/formatted-answer";
+import { stripMarkdownForPreview } from "@/features/aeo/lib/answer-markdown";
 import { RangeTabs } from "@/features/aeo/components/dashboard/range-tabs";
 import { FilterBar } from "@/features/aeo/components/reports/filter-bar";
 import { brandVoiceCopy } from "@/features/aeo/lib/brand-voice";
@@ -289,11 +290,10 @@ export default async function CitationsPage({
                   const isTruncated = rawSnippet.length > SNIPPET_PREVIEW_LENGTH;
                   // The preview is an ellipsized fragment, not the verbatim
                   // record, so markdown emphasis markers are pure noise in it.
-                  const previewSnippet = (
-                    isTruncated
-                      ? contextSnippet(rawSnippet, rowEntities, SNIPPET_PREVIEW_LENGTH / 2)
-                      : rawSnippet
-                  ).replace(/\*\*/g, "");
+                  const previewSnippet = isTruncated
+                    ? contextSnippet(rawSnippet, rowEntities, SNIPPET_PREVIEW_LENGTH / 2)
+                    : rawSnippet;
+                  const cleanPreview = stripMarkdownForPreview(previewSnippet);
                   const created =
                     c.createdAt instanceof Date
                       ? c.createdAt
@@ -350,7 +350,7 @@ export default async function CitationsPage({
                           <summary className="cursor-pointer list-none rounded-sm leading-snug break-words text-foreground/90 hover:bg-muted/20 [&::-webkit-details-marker]:hidden">
                             <span className="group-open:hidden">
                               <AnswerText
-                                text={previewSnippet}
+                                text={cleanPreview}
                                 entities={entities}
                                 inline
                                 className="leading-snug break-words text-foreground/90"
@@ -374,7 +374,7 @@ export default async function CitationsPage({
                         </details>
                       ) : (
                         <AnswerText
-                          text={previewSnippet || "No snippet captured"}
+                          text={cleanPreview || "No snippet captured"}
                           entities={rawSnippet ? entities : []}
                           className="mt-1 leading-snug break-words text-foreground/90"
                         />

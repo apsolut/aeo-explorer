@@ -4,6 +4,7 @@ import {
   AeoGettingStarted,
   findShowcaseWorkspace,
 } from "@/features/aeo/components/aeo-getting-started";
+import { stripMarkdownForPreview } from "@/features/aeo/lib/answer-markdown";
 import { LivePreviewBanner } from "@/features/aeo/components/live-preview-banner";
 import { ShowcaseSwitchCallout } from "@/features/aeo/components/showcase-switch-callout";
 import { workspaceCapabilities } from "@/features/aeo/lib/capabilities";
@@ -576,7 +577,9 @@ export default async function DashboardPage({
                         </span>
                       </div>
                       {c.snippet ? (
-                        <p className="text-sm text-muted-foreground">“{c.snippet}”</p>
+                        <p className="text-sm text-muted-foreground">
+                          “{stripMarkdownForPreview(c.snippet)}”
+                        </p>
                       ) : null}
                     </li>
                   ))}
